@@ -164,7 +164,7 @@ export const authApi = {
   },
 
   async misskeyLogin(server: string): Promise<{ url: string }> {
-    return api.post("/api/auth/misskey-login", { server });
+    return api.post("/api/auth/misskey-login", { host: server });
   },
 };
 

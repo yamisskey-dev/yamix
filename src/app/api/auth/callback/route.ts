@@ -37,7 +37,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const { token, host } = data;
+  const { token } = data;
+  // misskey-login と同じ正規化（Redis に保存したホストと比較するため）
+  const host = data.host.toLowerCase().trim();
 
   // SECURITY: SSRF protection - validate hostname before any external request
   const hostValidation = await validateExternalHost(host, { skipDNSCheck: false });
@@ -59,15 +61,25 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Verify session exists - sessionData is already validated above
-    JSON.parse(sessionData);
+    // SECURITY: ログイン開始時に保存したホストと一致することを検証する。
+    // クライアントが送る host を信用すると、別インスタンスで発行された
+    // トークンを任意のホストのユーザーとして登録できてしまう
+    const session: { host?: string; serverId?: string } = JSON.parse(sessionData);
+    if (session.host !== host) {
+      logger.warn("Session host mismatch", { host, sessionHost: session.host });
+      return NextResponse.json(
+        { error: "Session host mismatch" },
+        { status: 401 }
+      );
+    }
 
-    // Get server info
-    let server: { id: string; appSecret: string | null } | null = null;
-
-    server = await prisma.server.findFirst({
-      where: { instances: host },
-    });
+    // Get server info (ログイン開始時に保存した serverId を使う)
+    const server = session.serverId
+      ? await prisma.server.findUnique({
+          where: { id: session.serverId },
+          select: { id: true, appSecret: true },
+        })
+      : null;
 
     if (!server || !server.appSecret) {
       return NextResponse.json(

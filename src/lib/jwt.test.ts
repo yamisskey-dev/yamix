@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { createJWT, verifyJWT, getTokenFromCookie, createTokenCookie, createLogoutCookie } from "./jwt";
 
 const testPayload = {
@@ -86,5 +86,14 @@ describe("createLogoutCookie", () => {
   it("clears token value", () => {
     const cookie = createLogoutCookie();
     expect(cookie).toContain("yamix-token=;");
+  });
+
+  it("includes Secure in production", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      expect(createLogoutCookie()).toContain("; Secure");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

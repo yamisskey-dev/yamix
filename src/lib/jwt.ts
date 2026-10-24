@@ -69,5 +69,7 @@ export function createTokenCookie(token: string): string {
 }
 
 export function createLogoutCookie(): string {
-  return "yamix-token=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0";
+  return `yamix-token=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${
+    process.env.NODE_ENV === "production" ? "; Secure" : ""
+  }`;
 }
