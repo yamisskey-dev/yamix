@@ -3,6 +3,8 @@ export const QUERY_LIMITS = {
   RECENT_MESSAGES: 10,
   /** Maximum messages loaded for full session view */
   MAX_MESSAGES_PER_SESSION: 200,
+  /** 危機判定で合わせて見る、直近の本人の発話の数（yamii の RECENT_USER_WINDOW と同じ値） */
+  CRISIS_WINDOW_USER_MESSAGES: 3,
 } as const;
 
 export interface PrismaMessage {

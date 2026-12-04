@@ -208,6 +208,19 @@ async function handleStreamingResponse(opts: {
 
     if (isCrisis) {
       await prisma.chatMessage.update({ where: { id: userMsgId }, data: { isCrisis: true, isHidden: shouldHide } });
+
+      // 判定は直近の本人の発話を合わせて行っているので、窓に入った発話にも印を付ける
+      // （後で要約や記憶の入力から外すため）
+      const windowMessages = await prisma.chatMessage.findMany({
+        where: { sessionId, role: "USER", responderId: null, id: { not: userMsgId } },
+        orderBy: { createdAt: "desc" },
+        take: QUERY_LIMITS.CRISIS_WINDOW_USER_MESSAGES,
+        select: { id: true },
+      });
+      await prisma.chatMessage.updateMany({
+        where: { id: { in: windowMessages.map((m) => m.id) } },
+        data: { isCrisis: true },
+      });
     }
 
     if (shouldHide) {

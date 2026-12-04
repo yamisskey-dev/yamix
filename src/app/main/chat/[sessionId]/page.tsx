@@ -16,6 +16,7 @@ import { hasMentionYamii } from "@/lib/constants";
 import {
   fetcher,
   checkCrisisAlert,
+  transformMessage,
   type LocalMessage,
   type SessionInfo,
 } from "./chat-types";
@@ -143,6 +144,38 @@ export default function ChatSessionPage({ params }: PageProps) {
   });
 
   const anonymousUserMapRef = useRef<Map<string, string>>(new Map());
+
+  // 古いメッセージの読み込み（最初は最新の分だけ届く）
+  const [olderState, setOlderState] = useState<{ loading: boolean; hasMore: boolean | null }>({
+    loading: false,
+    hasMore: null,
+  });
+  const hasOlderMessages = olderState.hasMore ?? sessionData?.hasMoreMessages ?? false;
+
+  const loadOlderMessages = async () => {
+    const oldest = messages[0];
+    if (!oldest || !sessionData || !currentUser || olderState.loading) return;
+    setOlderState((s) => ({ ...s, loading: true }));
+    try {
+      const res = await fetch(
+        `/api/chat/sessions/${sessionId}?before=${encodeURIComponent(oldest.id)}`
+      );
+      if (!res.ok) throw new Error("古いメッセージを読み込めませんでした");
+      const older: ChatSessionWithMessages = await res.json();
+      const isOwner = sessionData.userId === currentUser.id;
+      setMessages((prev) => [
+        ...older.messages.map((m) =>
+          transformMessage(m, isOwner, currentUser.id, sessionData.isAnonymous, sessionData.user, anonymousUserMapRef.current)
+        ),
+        ...prev,
+      ]);
+      setOlderState({ loading: false, hasMore: older.hasMoreMessages ?? false });
+    } catch (error) {
+      clientLogger.error("Load older messages error:", error);
+      toast.error(error instanceof Error ? error.message : "古いメッセージを読み込めませんでした");
+      setOlderState((s) => ({ ...s, loading: false }));
+    }
+  };
 
   // Track when streaming just completed to prevent SWR overwrite
   const streamingJustCompletedRef = useRef(false);
@@ -594,6 +627,18 @@ export default function ChatSessionPage({ params }: PageProps) {
               <p className="text-base-content/50 text-lg">
                 今日はどうしましたか？
               </p>
+            </div>
+          )}
+
+          {hasOlderMessages && messages.length > 0 && (
+            <div className="flex justify-center py-2">
+              <button
+                className="btn btn-ghost btn-sm"
+                onClick={loadOlderMessages}
+                disabled={olderState.loading}
+              >
+                {olderState.loading ? "読み込み中..." : "前のメッセージを読む"}
+              </button>
             </div>
           )}
 

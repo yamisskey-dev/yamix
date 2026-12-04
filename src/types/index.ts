@@ -346,6 +346,8 @@ export interface ChatSessionWithMessages extends ChatSession {
     avatarUrl: string | null;
   } | null;
   messages: ChatMessage[];
+  /** 返した分より古いメッセージがまだあるか */
+  hasMoreMessages?: boolean;
   targets?: { userId: string; handle: string; displayName: string | null }[];
 }
 
