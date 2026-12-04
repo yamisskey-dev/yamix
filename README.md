@@ -1,54 +1,71 @@
+<p align="center">
+  <img src="public/yamix-logo.svg" alt="Yamix" width="96" height="96">
+</p>
+
 # Yamix
 
-**話を覚えていてくれる AI のプロンプトと、人に相談できる場所**
+**病んでても、だるくても、話しかけていい場所。AI にも、人にも相談できます。**
 
-menhera.jp の精神を継ぐ、OSS人生相談プラットフォーム。AIと人間が対等なアカウントとして共存します。AI 相談では、話す相手（プロンプト）を選んだり自分で作ったりできます。設計と方針は [#12](https://github.com/yamisskey-dev/yamix/issues/12) を参照してください。
+menhera.jp の精神を継ぐ、OSS の人生相談プラットフォーム。Misskey のアカウントでログインし、AI と人間の両方に相談できます。AI 相談では、話す相手（プロンプト）を選び、自分で作り、ほかの人と分け合えます。
+
+設計と方針は [#12](https://github.com/yamisskey-dev/yamix/issues/12) にあります。
 
 ## 主な機能
 
-- **AI・人間相談** - AIと人間の両方から回答を受け取れる二層構造（非公開・公開・指名）
-- **プロンプト** - AI 相談で、AI の話し方や人柄を決める設定を選べます。運営の 2 個（藍・唯）と、自分で作るプロンプト（1 人 10 個まで）。相手は AI で、専門家ではありません
-- **みんなのプロンプト** - 自分で作ったプロンプトを共有し、ほかの人のプロンプトを取り込めます（取り込むのは写し。性的な内容と URL を含むものは共有できません）
-- **匿名オプション** - 匿名での相談・回答が可能
-- **公開タイムライン** - Misskey風の相談共有機能
-- **今日のげんき** - 1 日に話せる量の上限（YAMI）。毎朝 0 時（日本時間）に戻ります
-- **今日のまとめ・覚えていること** - AI 相談では、話した内容を短く整えたり、AI が覚えている要約を見て消したりできます
+### 相談
+
+- **AI・人間相談** - 非公開（AI だけ）、公開、指名の 3 種類。AI と人間の両方から回答を受け取れます
+- **匿名オプション** - 匿名での相談・回答
+- **公開タイムライン・見つける** - Misskey 風の相談の共有
+- **通知・ブックマーク・ブロック**
+
+### AI 相談のプロンプト
+
+- **プロンプト** - AI の話し方や人柄を決める設定。相談を始めるときに選びます。相手は AI で、専門家ではありません
+  - 運営のプロンプト: 藍、唯
+  - 自分で作るプロンプト: 1 人 10 個まで。名前、自由記述のプロンプト、アイコン（画像をアップロード）
+- **みんなのプロンプト** - 自分で作ったプロンプトを共有し、ほかの人のプロンプトを取り込めます。取り込むのは写しです。URL と性的な内容を含むものは共有できません
+- **今日のげんき** - 1 日に AI と話せる量の上限（YAMI）。毎朝 0 時（日本時間）に戻ります
+- **今日のまとめ** - 話した内容を、AI が短く整えます
+- **AI が覚えていること** - AI が持っている会話の要約を見て、消せます
+- **画像にする** - プロンプトの紹介カードや AI の返事を、端末の中で画像にします
+
+### 安全
+
 - **相談窓口の常設** - 検出に頼らず、いつでも窓口を開けます
-- **PWA対応** - インストール可能
+- **危機の検出** - つらさが強いと判定したときは、プロンプトの設定に関係なく落ち着いた応答に切り替え、窓口を表示します
+- **性的な内容は扱いません** - AI の応答の出力側でも検出して差し替えます
 
-### 運用で使う環境変数
+### そのほか
 
-| 変数 | 既定 | 内容 |
-|------|------|------|
-| `LLM_DAILY_RESPONSE_BUDGET` | 5000 | 1 日に生成する AI 応答の上限（全利用者の合計）。0 にすると即時停止し、画面は窓口だけを表示 |
+- **ログインしなくても最初の画面が見える** - 送信するときにログインを求めます
+- **PWA 対応** - インストールできます
 
-1 日の通数（今日のげんき）は `EconomyConfig` テーブルの `DAILY_GRANT_AMOUNT` / `MAX_BALANCE` / `INITIAL_BALANCE` で変えられます（3 つを同じ値にします）。
+詳細な機能一覧は [FEATURES.md](FEATURES.md) を参照してください。
 
 ## プライバシー設計
 
-Yamixはプライバシーファーストで設計されています：
-
 | 項目 | 実装状況 |
 |------|----------|
-| **データベース暗号化** | ✅ メッセージ本文と会話の要約をAES-256-GCMで暗号化して保存（鍵はサーバーが持つ） |
-| **IPアドレス** | ✅ 記録しない |
+| **データベース暗号化** | ✅ メッセージ本文、会話の要約、自分で作ったプロンプトを AES-256-GCM で暗号化して保存（鍵はサーバーが持つ） |
+| **IP アドレス** | ✅ 記録しない |
 | **メッセージ内容のログ** | ✅ 記録しない |
-| **後方互換性** | ✅ 既存の平文データも読み込み可能 |
+| **Misskey のアクセストークン** | ✅ 保存しない（求める権限は `read:account` だけ） |
 
-**注意**: AI相談機能を提供するため、メッセージはClaude APIに送信されます。これは技術的に不可避であり、エンドツーエンド暗号化（E2EE）ではありません。
+**注意**: AI 相談機能を提供するため、メッセージは Claude API に送信されます。エンドツーエンド暗号化（E2EE）ではありません。
 
-#### 暗号化が守る範囲
+### 暗号化が守る範囲
 
 | 相手 | 守れるか |
 |------|----------|
-| データベースだけを入手した第三者（バックアップの流出など） | ✅ メッセージ本文と会話の要約は読めない |
+| データベースだけを入手した第三者（バックアップの流出など） | ✅ メッセージ本文、会話の要約、自分で作ったプロンプトは読めない |
 | サーバーの運営者（データベースと鍵の両方を持つ） | ❌ 読める |
-| Claude API（Anthropic） | ❌ 応答の生成のために本文を送る |
+| Claude API（Anthropic） | ❌ 応答の生成のために、本文・要約・選んだプロンプトを送る |
 | 同じ端末を使う別の人 | △ ログアウト・認証切れ・ユーザー切替のときに端末内のデータを消す。ログインしたままの端末は守れない |
 
-暗号化していないもの: 相談のタイトル、公開範囲、日時、YAMI の残高と取引、選んだプロンプト。自分で作ったプロンプトの設定は、メッセージと同じ方式で暗号化して保存します（応答のたびに LLM へ送られます）。共有したプロンプトは公開情報なので暗号化しません。
+暗号化していないもの: 相談のタイトル、公開範囲、日時、YAMI の残高と取引、どのプロンプトを選んだか、**共有したプロンプト**（名前・紹介文・全文・アイコンが、ほかの利用者に見えます）。
 
-#### 利用状況の記録
+### 利用状況の記録
 
 会話の中身に基づく分析はしません。持つのは次の 2 つだけです。
 
@@ -57,82 +74,60 @@ Yamixはプライバシーファーストで設計されています：
 | 日次の回数 | ログイン、プロンプトの選択、1 通目、げんき切れ、「まとめて」、画像の保存などの回数。個人には紐づかない合計 |
 | 週単位の利用の有無 | 利用者ごとに「その週に使ったか」だけ（日付や回数は持たない）。アカウントを削除すると消える |
 
-アカウントは設定画面から削除でき、相談・回答・YAMI・カスタムプロンプトがサーバーから消えます。
-
-詳細な機能一覧は [FEATURES.md](FEATURES.md) を参照してください。
+アカウントは設定画面から削除でき、相談・回答・YAMI・自分で作ったプロンプトがサーバーから消えます。
 
 ## 設計思想
 
-詳細: [ECONOMY.md](docs/ECONOMY.md)
+- **AI による依存の代替** - 人間への不健全な依存を AI が吸収し、人間同士の関係を健全化する
+- **依存へのブレーキ** - AI と話せる量に 1 日の上限（YAMI）を置く。製品をつまらなくすることをブレーキにしない
+- **回答者への報酬** - 人の相談に答える精神的労働には、対価（YAMI）が支払われる
+- **AI と人間が対等** - 同じインターフェースで相談を受ける
 
-- **AIによる依存の代替** - 人間への不健全な依存をAIが吸収し、人間同士の関係を健全化
-- **依存へのブレーキ** - 相談にはコストがかかり、無制限の依存を防止
-- **回答者への報酬** - 精神的労働には対価が支払われる
-- **AIと人間が対等** - 同じインターフェースで相談を受け、境界を意識させない
+YAMI は換金できません（購入・換金の API は止めています）。経済システムの詳細は [ECONOMY.md](docs/ECONOMY.md) にありますが、換金と DAO 連携の記述は現在の方針（#12）より古いものです。
 
 ## アーキテクチャ
 
-### ローカルファースト設計（Linear/Notion方式）
+### ローカルファースト
 
-Yamixは**ローカルファースト**アーキテクチャを採用し、極めて高速なユーザー体験を実現しています：
+- **楽観的更新** - 送信したメッセージは、サーバーの応答を待たずに表示します
+- **端末にも保存** - 相談は端末（IndexedDB）とサーバーの両方に保存し、端末側を先に表示します
+- **オフラインキュー** - 送信に失敗したメッセージは、オンラインに戻ったときに再送します
+- **Service Worker** - アプリの画面をキャッシュします。API の応答は、許可した経路だけをキャッシュします
 
-| 特徴 | 実装詳細 |
-|------|----------|
-| **即座のレスポンス** | すべての操作が0msで反映（楽観的更新） |
-| **完全オフライン対応** | IndexedDB + Service Workerでデータとアプリ全体を永続化、リロード時も動作 |
-| **自動同期** | バックグラウンドでサーバーと同期、ネットワーク復帰時に自動再送 |
-| **データ永続化** | ブラウザ再起動後も未送信データを保持 |
-| **Service Worker** | アプリシェルキャッシュ + Background Sync APIで完全なオフライン体験 |
+### Yamii（AI 相談 API）
 
-#### 技術実装
-
-- **楽観的更新**: メッセージ送信時にサーバーレスポンス待ちなしで即座に表示
-- **IndexedDB永続化**: セッションとメッセージをローカルストレージに保存（`synced`フラグ管理）
-- **オフラインキュー**: 送信失敗時に自動キューイング、オンライン復帰時に自動再送（最大5回リトライ）
-- **ローカルセッション**: サーバー同期前のセッションをメモリとIndexedDBで管理
-- **完全オフライン対応**: Service WorkerによるアプリシェルキャッシュでHTML/CSS/JSも永続化、ページリロード時もオフラインで動作
-
-この設計により、従来の500ms以上かかっていた操作レイテンシーを**0ms**まで削減し、Linearのような高速で快適なUXを実現しています。また、UIアセット全体をキャッシュすることで、完全なオフライン動作を保証します。
-
-### プライバシーファースト
-
-ローカルファースト設計は、プライバシー保護にも貢献します：
-
-- **端末にも保存**: 相談は端末（IndexedDB）とサーバーの両方に保存し、端末側を先に表示
-- **保存時の暗号化**: サーバーのデータベースではメッセージ本文をAES-256-GCMで暗号化（守る範囲は「プライバシー設計」を参照）
-- **オフライン閲覧**: ネットワーク接続なしで過去の相談を閲覧可能
-
-**注意**: AI相談機能を提供するため、メッセージはClaude APIに送信されます。これは技術的に不可避であり、エンドツーエンド暗号化（E2EE）ではありません。
+AI の応答は [Yamii](https://github.com/yamisskey-dev/yamii)（FastAPI）が生成します。このリポジトリには submodule として入っています。Yamii は利用者ごとの状態を持たず、会話の履歴・要約・プロンプトは、リクエストのたびに Yamix から渡します。
 
 ## 技術スタック
 
 | 項目 | 採用技術 |
 |------|----------|
-| Framework | Next.js 15 (App Router) |
+| Framework | Next.js 16 (App Router) + React 19 |
 | Language | TypeScript 5 |
-| Styling | Tailwind CSS + DaisyUI |
+| Styling | Tailwind CSS 4 + daisyUI 5 |
 | Auth | Misskey MiAuth + JWT |
-| Database | PostgreSQL + Prisma |
-| Cache | Redis |
-| PWA | next-pwa (Service Worker + Manifest) |
-| Local Storage | IndexedDB (ローカルファースト) |
+| Database | PostgreSQL + Prisma 6 |
+| Cache | Redis / Valkey |
+| PWA | Serwist（Service Worker） |
+| Local Storage | IndexedDB |
+| Test | Vitest |
 | API Docs | OpenAPI 3.0 + Swagger UI |
-| Blockchain | [YAMI DAO](https://github.com/yamisskey-dev/yamidao) 連携（ETHアドレス管理を委譲） |
+| AI | Yamii（FastAPI + Claude API） |
 
-## クイックスタート
+## クイックスタート（開発）
 
 ### 前提条件
 
-- Node.js 22.15.0+
-- pnpm 10.18.2+
-- Docker & Docker Compose
-- [Yamii API](https://github.com/yamisskey-dev/yamii) が起動していること
+- Node.js 22.15.0 以上
+- pnpm 10.18.2 以上
+- Docker と Docker Compose
+- uv（Yamii を動かす場合）
 
 ### インストール
 
 ```bash
-# リポジトリをクローン
-git clone https://github.com/yamisskey-dev/yamix.git
+# submodule（yamii）ごとクローン
+git clone --recursive https://github.com/yamisskey-dev/yamix.git
 cd yamix
 
 # 依存関係をインストール
@@ -141,11 +136,11 @@ pnpm install
 # 環境変数を設定
 cp .env.local.example .env.local
 
-# データベースを起動
-docker-compose up -d
+# PostgreSQL と Redis を起動
+docker compose -f docker-compose.dev.yml up -d
 
-# データベースマイグレーション
-pnpm prisma:migrate
+# スキーマを反映
+pnpm prisma db push
 
 # 開発サーバーを起動
 pnpm dev
@@ -153,45 +148,62 @@ pnpm dev
 
 起動後: http://localhost:3000
 
+AI の応答には Yamii が必要です。`yamii/` で `uv run fastapi dev yamii/api/main.py` を実行します（設定は [yamii/README.md](yamii/README.md)）。
+
+## デプロイ
+
+`docker-compose.yml` で、Yamix・Yamii・PostgreSQL・Valkey をまとめて起動します。
+
+```bash
+git pull
+git submodule update --init --recursive
+docker compose up -d --build
+```
+
+- スキーマは、コンテナの起動時に `prisma db push` で反映されます。列や表が消える変更があると、起動せずに止まります（先に手で移行します）
+- Yamii は submodule です。Yamii 側の変更を先に push・マージしてから、Yamix を更新します
+
+### 運用で使う設定
+
+| 設定 | 既定 | 内容 |
+|------|------|------|
+| `LLM_DAILY_RESPONSE_BUDGET`（環境変数） | 5000 | 1 日に生成する AI 応答の上限（全利用者の合計）。0 にすると即時停止し、画面は窓口だけを表示します。`docker-compose.yml` の `yamix` の `environment` に足して渡します |
+| `DAILY_GRANT_AMOUNT` / `MAX_BALANCE` / `INITIAL_BALANCE`（`EconomyConfig` テーブル） | 50 | 1 日の通数（今日のげんき）。3 つを同じ値にします |
+
 ## API ドキュメント
 
-Yamix APIは **OpenAPI 3.0** 標準に準拠しています。FastAPI（Yamii）と統一的な規格でAPIドキュメントを提供します。
-
-- **Swagger UI**: http://localhost:3000/api-docs - 対話的なAPIドキュメント
-- **OpenAPI JSON**: http://localhost:3000/api/openapi - 機械可読な仕様
+- **Swagger UI**: http://localhost:3000/api-docs
+- **OpenAPI JSON**: http://localhost:3000/api/openapi
 
 ## 開発
 
 ```bash
-pnpm dev           # 開発サーバー起動
-pnpm build         # プロダクションビルド
-pnpm start         # プロダクションサーバー起動
-pnpm lint          # Lintチェック
-pnpm typecheck     # 型チェック
-pnpm test          # E2Eテスト実行
-pnpm test:ui       # E2EテストをUIモードで実行
-pnpm test:report   # テストレポートを表示
-pnpm prisma:studio # Prisma Studio起動
+pnpm dev             # 開発サーバー起動
+pnpm build           # プロダクションビルド
+pnpm lint            # Lint チェック
+pnpm typecheck       # 型チェック
+pnpm test            # 単体テスト（Vitest）
+pnpm prisma:studio   # Prisma Studio 起動
+
+# Yamii のテスト
+cd yamii && uv run --extra test pytest
 ```
 
-## CI/CD
+## CI
 
-プルリクエストとmainブランチへのプッシュ時に、以下のチェックが自動実行されます：
+プルリクエストと `main` への push で、次が自動実行されます。
 
-- コードのLint
-- TypeScriptの型チェック
+- Lint と型チェック
+- 単体テスト（Vitest）
+- Yamii の単体テスト（pytest）
 - プロダクションビルド
-- Playwrightを使用したE2Eテスト
-
-テスト失敗時は、Playwright Reportがアーティファクトとして保存されます。
 
 ## ドキュメント
 
-- [FEATURES.md](FEATURES.md) - 機能一覧（実装済み・構想中）
-- [ROADMAP.md](ROADMAP.md) - 開発計画と進捗状況
+- [#12](https://github.com/yamisskey-dev/yamix/issues/12) - 現在の設計と方針、残っている作業、残余リスク
+- [FEATURES.md](FEATURES.md) - 機能一覧
+- [ROADMAP.md](ROADMAP.md) - 以前の開発計画（Phase 5 の換金と Phase 6 の DAO は止めています）
 - [ECONOMY.md](docs/ECONOMY.md) - 経済システムの詳細
-
-**現在の状況**: Phase 4まで完了、Phase 5（経済システム）進行中
 
 ## ライセンス
 
@@ -200,9 +212,10 @@ AGPL-3.0 License
 ## 謝辞
 
 - 故 menhera.jp の精神を継承
-- [Misskey](https://github.com/misskey-dev/misskey) - 認証システムとタイムラインUI
-- ChatGPT - AI対話インターフェース
-- Black Cat Carnival - UX設計の参考
+- [Misskey](https://github.com/misskey-dev/misskey) - 認証とタイムラインの UI
+- [藍](https://github.com/syuilo/ai)、[唯](https://github.com/yamisskey-dev/yui) - 運営のプロンプトの元になったキャラクター
+- ChatGPT - AI 対話のインターフェース
+- Zeta、Awarefy、キモチプラス、Black Cat Carnival - 設計の参考
 
 ---
 
