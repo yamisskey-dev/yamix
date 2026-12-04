@@ -1,4 +1,4 @@
-import type { ChatMessage, ChatSessionWithMessages } from "@/types";
+import type { ChatMessage, ChatSessionWithMessages, MessageKind } from "@/types";
 
 export interface ResponderInfo {
   displayName: string | null;
@@ -16,6 +16,7 @@ export interface LocalMessage {
   responder?: ResponderInfo | null;
   gasAmount?: number;
   isCrisis?: boolean;
+  kind?: MessageKind;
 }
 
 export interface SessionInfo {
@@ -28,6 +29,8 @@ export interface SessionInfo {
   responseCount: number;
   crisisCount?: number;
   targets?: { userId: string; handle: string; displayName: string | null }[];
+  /** 聞き手の部屋なら聞き手の ID */
+  listenerId?: string | null;
 }
 
 // SWR fetcher function
@@ -67,6 +70,7 @@ export function transformMessage(
       timestamp: new Date(m.createdAt),
       gasAmount: m.gasAmount,
       isCrisis: m.isCrisis,
+      kind: m.kind,
     };
   }
 
@@ -78,6 +82,7 @@ export function transformMessage(
       timestamp: new Date(m.createdAt),
       gasAmount: m.gasAmount,
       isCrisis: m.isCrisis,
+      kind: m.kind,
       responder: {
         displayName: sessionIsAnonymous ? null : (sessionUser?.displayName || null),
         avatarUrl: sessionIsAnonymous ? null : (sessionUser?.avatarUrl || null),
@@ -94,6 +99,7 @@ export function transformMessage(
     timestamp: new Date(m.createdAt),
     gasAmount: m.gasAmount,
     isCrisis: m.isCrisis,
+    kind: m.kind,
     responder: m.responder ? {
       displayName: m.isAnonymous
         ? `User ${anonymousUserMap.get(m.responderId!)}`

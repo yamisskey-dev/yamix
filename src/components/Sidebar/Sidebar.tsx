@@ -7,6 +7,9 @@ import Link from "next/link";
 import { ChatSessionList } from "./ChatSessionList";
 import type { UserProfile } from "@/types";
 import { encodeHandle } from "@/lib/encode-handle";
+import { HUMAN_CONSULT_ENABLED } from "@/lib/features";
+import { getListener } from "@/lib/listeners";
+import { useRooms } from "@/hooks/useRooms";
 
 interface Props {
   user?: UserProfile | null;
@@ -77,6 +80,33 @@ export function Sidebar({ user, onClose, unreadNotificationCount = 0, isCollapse
   const router = useRouter();
   const pathname = usePathname();
   const [searchQuery, setSearchQuery] = useState("");
+  const { data: roomsData } = useRooms();
+  const rooms = roomsData?.rooms ?? [];
+  const currentSessionId = pathname?.match(/\/main\/chat\/([^/]+)/)?.[1];
+
+  // 聞き手の部屋の一覧（人間相談を隠しているあいだ、相談一覧の代わりに出す）
+  const roomList = rooms.map((room) => {
+    const listener = getListener(room.listenerId);
+    if (!listener) return null;
+    const isActive = currentSessionId === room.id;
+    return (
+      <button
+        key={room.id}
+        onClick={() => {
+          router.push(`/main/chat/${room.id}`);
+          onClose?.();
+        }}
+        className={`flex items-center gap-2 rounded-xl border transition-all ${
+          isCollapsed ? "mx-auto p-1" : "w-full px-3 py-2 text-left"
+        } ${isActive ? "bg-primary/10 border-primary/20 text-primary" : "border-transparent hover:bg-base-200/70"}`}
+        aria-current={isActive ? "page" : undefined}
+        title={isCollapsed ? listener.name : undefined}
+      >
+        <Image src={listener.avatar} alt="" width={32} height={32} className="w-8 h-8 rounded-full shrink-0 bg-base-300" />
+        {!isCollapsed && <span className="text-[13px] font-medium truncate">{listener.name}</span>}
+      </button>
+    );
+  });
 
   const handleNewChat = async () => {
     router.push("/main");
@@ -148,6 +178,7 @@ export function Sidebar({ user, onClose, unreadNotificationCount = 0, isCollapse
 
       {/* Navigation Items - Fixed */}
       <nav className="shrink-0">
+        {HUMAN_CONSULT_ENABLED && (<>
         <NavItem
           icon={
             <svg
@@ -213,6 +244,7 @@ export function Sidebar({ user, onClose, unreadNotificationCount = 0, isCollapse
             onClose?.();
           }}
         />
+        </>)}
 
         <NavItem
           icon={
@@ -252,6 +284,7 @@ export function Sidebar({ user, onClose, unreadNotificationCount = 0, isCollapse
           <div className="mx-4 my-4 border-t border-base-content/10 shrink-0" />
 
           {/* Search input */}
+          {HUMAN_CONSULT_ENABLED && (
           <div className="px-5 pb-2 shrink-0">
             <div className="relative group">
               <svg
@@ -298,15 +331,36 @@ export function Sidebar({ user, onClose, unreadNotificationCount = 0, isCollapse
               )}
             </div>
           </div>
+          )}
 
           {/* Chat Session List - Scrollable (includes bookmarks) */}
           <div className="flex-1 overflow-y-auto min-h-0 px-3">
-            <ChatSessionList onSessionSelect={onClose} searchQuery={searchQuery} />
+            {HUMAN_CONSULT_ENABLED ? (
+              <ChatSessionList onSessionSelect={onClose} searchQuery={searchQuery} />
+            ) : (
+              <>
+                <div className="px-3 pb-1 text-xs font-medium text-base-content/50">聞き手の部屋</div>
+                {roomList}
+                <Link
+                  href="/main?choose=1"
+                  onClick={onClose}
+                  className="block px-3 py-2 text-xs text-base-content/50 hover:text-primary transition-colors"
+                >
+                  聞き手を選ぶ
+                </Link>
+                <ChatSessionList
+                  onSessionSelect={onClose}
+                  excludeIds={rooms.map((r) => r.id)}
+                  heading="これまでの相談"
+                />
+              </>
+            )}
           </div>
 
           {/* Bottom Section */}
           <div className="mt-auto pt-5 border-t border-base-content/10">
             {/* Post Button */}
+            {HUMAN_CONSULT_ENABLED && (
             <div className="px-[19px]">
               <button
                 onClick={handleNewChat}
@@ -337,6 +391,7 @@ export function Sidebar({ user, onClose, unreadNotificationCount = 0, isCollapse
                 <span>新しい相談</span>
               </button>
             </div>
+            )}
 
             {/* Account Section */}
             {user && (
@@ -384,6 +439,8 @@ export function Sidebar({ user, onClose, unreadNotificationCount = 0, isCollapse
       {/* Collapsed state: New chat button at bottom */}
       {isCollapsed && (
         <div className="mt-auto pt-3 pb-3">
+          {!HUMAN_CONSULT_ENABLED && <div className="mb-2 flex flex-col gap-1">{roomList}</div>}
+          {HUMAN_CONSULT_ENABLED && (
           <div className="mb-2">
             <button
               onClick={handleNewChat}
@@ -413,6 +470,7 @@ export function Sidebar({ user, onClose, unreadNotificationCount = 0, isCollapse
               </svg>
             </button>
           </div>
+          )}
 
           {/* Account avatar only */}
           {user && (

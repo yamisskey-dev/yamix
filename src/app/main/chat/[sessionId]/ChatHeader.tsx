@@ -1,7 +1,9 @@
 "use client";
 
 import { lazy, Suspense } from "react";
+import Image from "next/image";
 import Link from "next/link";
+import type { Listener } from "@/lib/listeners";
 import { encodeHandle } from "@/lib/encode-handle";
 import { ConsultTypeIcon, getConsultTypeLabel } from "@/components/ConsultTypeIcon";
 import { CrisisStrikeIndicator } from "@/components/CrisisStrikeIndicator";
@@ -15,10 +17,50 @@ interface ChatHeaderProps {
   sessionId: string;
   sessionInfo: SessionInfo | null;
   onDeleteClick: () => void;
+  /** 聞き手の部屋のとき */
+  listener?: Listener;
+  onMemoryClick?: () => void;
 }
 
 /** チャット画面のヘッダー（タイトル・宛先・危機カウント・ブックマーク・削除） */
-export function ChatHeader({ sessionId, sessionInfo, onDeleteClick }: ChatHeaderProps) {
+export function ChatHeader({ sessionId, sessionInfo, onDeleteClick, listener, onMemoryClick }: ChatHeaderProps) {
+  if (listener) {
+    return (
+      <div className="border-b border-base-300 px-4 min-h-[50px] flex items-center justify-between gap-2 bg-base-100">
+        <div className="flex items-center gap-2 min-w-0">
+          <Image
+            src={listener.avatar}
+            alt=""
+            width={32}
+            height={32}
+            className="w-8 h-8 rounded-full shrink-0 bg-base-300"
+          />
+          <div className="min-w-0">
+            <h1 className="text-sm font-medium truncate">{listener.name}</h1>
+            <p className="text-[11px] leading-tight text-base-content/50 truncate">
+              AI です。専門家ではありません
+            </p>
+          </div>
+        </div>
+        <div className="dropdown dropdown-end shrink-0">
+          <button tabIndex={0} className="btn btn-ghost btn-xs btn-circle" aria-label="部屋のメニュー">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
+              <path d="M10 3a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM10 8.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM11.5 15.5a1.5 1.5 0 10-3 0 1.5 1.5 0 003 0z" />
+            </svg>
+          </button>
+          <ul tabIndex={0} className="dropdown-content menu menu-sm z-20 mt-1 w-56 rounded-box bg-base-200 p-2 shadow-soft">
+            <li>
+              <button onClick={onMemoryClick}>{listener.name}が覚えていること</button>
+            </li>
+            <li>
+              <Link href="/main?choose=1">聞き手を変える</Link>
+            </li>
+          </ul>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="border-b border-base-300 px-4 min-h-[50px] flex items-center justify-between bg-base-100">
       {sessionInfo && sessionInfo.title ? (

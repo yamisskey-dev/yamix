@@ -2,10 +2,16 @@
 
 import { useState, useRef, useEffect, use, lazy, Suspense } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import useSWR from "swr";
 import { ChatBubble, CrisisAlert } from "@/components/ChatBubble";
+import { CrisisResources } from "@/components/CrisisResources";
+import { MemoryModal } from "@/components/MemoryModal";
 import { localSessionStore } from "@/lib/local-session-store";
-import { chatApi, userApi, messageApi, api } from "@/lib/api-client";
+import { chatApi, userApi, messageApi, roomApi, api } from "@/lib/api-client";
+import { HUMAN_CONSULT_ENABLED } from "@/lib/features";
+import { getListener, pickGreeting } from "@/lib/listeners";
+import { formatRefillTime, jstHour } from "@/lib/genki-display";
 import { clientLogger } from "@/lib/client-logger";
 import { useToastActions } from "@/components/Toast";
 import type { ChatSessionWithMessages } from "@/types";
@@ -134,6 +140,67 @@ export default function ChatSessionPage({ params }: PageProps) {
   const [sessionInfo, setSessionInfo] = useState<SessionInfo | null>(null);
   const [sentGasMessageIds, setSentGasMessageIds] = useState<Set<string>>(new Set());
 
+  // 聞き手の部屋（本人の PRIVATE セッションで listenerId があるとき）
+  const listener =
+    sessionInfo?.isOwner && sessionInfo.consultType === "PRIVATE"
+      ? getListener(sessionInfo.listenerId)
+      : undefined;
+  const aiAvatar = listener ? { src: listener.avatar, name: listener.name } : undefined;
+  // これまでの相談（聞き手のいない PRIVATE）は読むだけ
+  const isReadOnly =
+    !HUMAN_CONSULT_ENABLED &&
+    !isLocalSession &&
+    sessionInfo?.consultType === "PRIVATE" &&
+    !sessionInfo.listenerId;
+
+  // 今日のげんき（取れないときはゲージを出さない）
+  const { data: genki, mutate: mutateGenki } = useSWR(
+    listener ? "/api/genki" : null,
+    async () => {
+      const status = await roomApi.getGenki();
+      return { ...status, refillLabel: formatRefillTime(status.nextRefillAt, new Date()) };
+    },
+    { revalidateOnFocus: false, shouldRetryOnError: false }
+  );
+  // げんき切れ（402）を受けたときの、回復時刻の表示
+  const [outOfGenkiLabel, setOutOfGenkiLabel] = useState<string | null>(null);
+  const refillLabel = outOfGenkiLabel ?? (genki?.remaining === 0 ? genki.refillLabel : null);
+
+  const [isRoomBusy, setIsRoomBusy] = useState(false);
+  const [showMemory, setShowMemory] = useState(false);
+  // 部屋を開いたときの挨拶（固定文から選ぶ。保存しない）
+  const [greetingSeed] = useState(() => ({ hour: jstHour(new Date()), random: Math.random() }));
+
+  // 「まとめて」「区切る」: 返ったメッセージを一覧に足す
+  const addRoomMessage = async (kind: "summary" | "divider") => {
+    setIsRoomBusy(true);
+    try {
+      const { message } = await (kind === "summary"
+        ? roomApi.summarize(sessionId)
+        : roomApi.addDivider(sessionId));
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: message.id,
+          role: "assistant",
+          content: message.content,
+          timestamp: new Date(message.createdAt),
+          kind: message.kind,
+        },
+      ]);
+    } catch (error) {
+      clientLogger.error("Room message error:", error);
+      // 上限（429）などは不調ではないので、error 色にしない
+      toast.info(
+        error instanceof Error
+          ? error.message
+          : kind === "summary" ? "いまはまとめられませんでした" : "区切りを入れられませんでした"
+      );
+    } finally {
+      setIsRoomBusy(false);
+    }
+  };
+
   // Track server session ID for local sessions (triggers initial message send)
   const [pendingServerSessionId, setPendingServerSessionId] = useState<string | null>(() => {
     // Initialize from sessionStorage if available
@@ -218,7 +285,7 @@ export default function ChatSessionPage({ params }: PageProps) {
   // Auto-scroll
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, isLoading]);
+  }, [messages, isLoading, refillLabel]);
 
   // Poll for new messages with adaptive backoff
   usePollingMessages({
@@ -363,6 +430,15 @@ export default function ChatSessionPage({ params }: PageProps) {
 
         if (!res.ok) {
           const data = await res.json();
+          if (data.outOfGenki) {
+            // げんき切れ: この発話は保存されていない。入力欄に戻し、窓口の面を出す
+            setMessages((prev) => prev.filter((m) => m.id !== userMessage.id));
+            setInputValue(messageContent);
+            setOutOfGenkiLabel(formatRefillTime(data.nextRefillAt, new Date()));
+            setIsLoading(false);
+            mutateGenki();
+            return;
+          }
           // AI が止まっているあいだも、窓口だけは静的に出す
           if (data.llmUnavailable) setShowCrisisAlert(true);
           throw new Error(data.error || "メッセージの送信に失敗しました");
@@ -385,6 +461,12 @@ export default function ChatSessionPage({ params }: PageProps) {
         await localSessionStore.updateMessage(sessionId, userMessage.id, {
           synced: true,
         });
+        setOutOfGenkiLabel(null);
+        // げんきを使い切ったら、聞き手が今日のまとめを出して閉じる
+        const genkiAfter = await mutateGenki();
+        if (genkiAfter?.remaining === 0) {
+          void addRoomMessage("summary");
+        }
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : "エラーが発生しました";
         setError(errorMessage);
@@ -602,6 +684,8 @@ export default function ChatSessionPage({ params }: PageProps) {
         sessionId={sessionId}
         sessionInfo={sessionInfo}
         onDeleteClick={() => deleteModalRef.current?.showModal()}
+        listener={listener}
+        onMemoryClick={() => setShowMemory(true)}
       />
 
       {/* Messages Area */}
@@ -622,12 +706,20 @@ export default function ChatSessionPage({ params }: PageProps) {
             />
           )}
 
-          {messages.length === 0 && !isLoading && !showCrisisAlert && (
+          {messages.length === 0 && !isLoading && !showCrisisAlert && !listener && (
             <div className="flex flex-col items-center justify-center h-full text-center py-20">
               <p className="text-base-content/50 text-lg">
                 今日はどうしましたか？
               </p>
             </div>
+          )}
+
+          {messages.length === 0 && !isLoading && listener && (
+            <ChatBubble
+              role="assistant"
+              content={pickGreeting(listener, greetingSeed.hour, () => greetingSeed.random)}
+              aiAvatar={aiAvatar}
+            />
           )}
 
           {hasOlderMessages && messages.length > 0 && (
@@ -642,7 +734,23 @@ export default function ChatSessionPage({ params }: PageProps) {
             </div>
           )}
 
-          {messages.map((msg) => (
+          {messages.map((msg) => msg.kind === "DIVIDER" ? (
+            <div key={msg.id} className="divider my-4 text-xs text-base-content/40">
+              {msg.timestamp.toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" })}
+            </div>
+          ) : msg.kind === "SUMMARY" ? (
+            <div key={msg.id} className="card bg-base-200 my-3 max-w-2xl mx-auto">
+              <div className="card-body p-4 gap-2">
+                <h2 className="text-xs font-medium text-base-content/60">
+                  今日のまとめ
+                  <time className="ml-2 font-normal opacity-70">
+                    {msg.timestamp.toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" })}
+                  </time>
+                </h2>
+                <p className="text-sm whitespace-pre-wrap break-words leading-relaxed">{msg.content}</p>
+              </div>
+            </div>
+          ) : (
             <ChatBubble
               key={msg.id}
               role={msg.role}
@@ -657,6 +765,7 @@ export default function ChatSessionPage({ params }: PageProps) {
               isCrisis={sessionInfo?.consultType !== "PRIVATE" ? msg.isCrisis : undefined}
               hasSentGas={sentGasMessageIds.has(msg.id)}
               isBlockingUser={msg.responder?.responderId === blockTargetId && isBlocking}
+              aiAvatar={aiAvatar}
             />
           ))}
 
@@ -671,21 +780,60 @@ export default function ChatSessionPage({ params }: PageProps) {
             </div>
           )}
 
+          {/* げんき切れ: 検出結果と無関係に、窓口を同じ面に出す */}
+          {listener && refillLabel !== null && (
+            <div className="card bg-base-200 my-3 max-w-2xl mx-auto" role="status">
+              <div className="card-body p-4 gap-3">
+                <p className="text-sm">
+                  今日のげんきはおしまい。{refillLabel ? `${refillLabel} に戻るよ。` : "また話そう。"}
+                </p>
+                <p className="text-xs text-base-content/60">
+                  書きかけの言葉は入力欄に残してあります。
+                </p>
+                <div>
+                  <h2 className="text-sm font-medium mb-2">今すぐつらいとき</h2>
+                  <CrisisResources />
+                </div>
+              </div>
+            </div>
+          )}
+
           <div ref={messagesEndRef} />
         </div>
       </div>
 
       {/* Input Area */}
-      <ChatInput
-        value={inputValue}
-        onChange={setInputValue}
-        onSubmit={handleSubmit}
-        isLoading={isLoading}
-        sessionInfo={sessionInfo}
-        isAnonymousResponse={isAnonymousResponse}
-        onToggleAnonymous={() => setIsAnonymousResponse(!isAnonymousResponse)}
-        syncPending={!!(isLocalSession && localSession && !localSession.synced)}
-      />
+      {isReadOnly ? (
+        <div className="p-4 text-center text-sm text-base-content/60">
+          これまでの相談は読むだけです。
+          <Link href="/main" className="link ml-1">聞き手と話す</Link>
+        </div>
+      ) : (
+        <ChatInput
+          value={inputValue}
+          onChange={setInputValue}
+          onSubmit={handleSubmit}
+          isLoading={isLoading}
+          sessionInfo={sessionInfo}
+          isAnonymousResponse={isAnonymousResponse}
+          onToggleAnonymous={() => setIsAnonymousResponse(!isAnonymousResponse)}
+          syncPending={!!(isLocalSession && localSession && !localSession.synced)}
+          room={listener ? {
+            genki,
+            onSummary: () => addRoomMessage("summary"),
+            onDivider: () => addRoomMessage("divider"),
+            busy: isRoomBusy,
+          } : undefined}
+        />
+      )}
+
+      {listener && showMemory && (
+        <MemoryModal
+          sessionId={sessionId}
+          listenerName={listener.name}
+          onClose={() => setShowMemory(false)}
+        />
+      )}
 
       {/* Delete Confirmation Modal */}
       <Suspense fallback={null}>

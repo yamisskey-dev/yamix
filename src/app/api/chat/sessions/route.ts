@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { HUMAN_CONSULT_ENABLED } from "@/lib/features";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import type { ChatSessionListItem, ChatSessionsResponse } from "@/types";
@@ -156,6 +157,11 @@ export async function GET(req: NextRequest) {
 
 // POST /api/chat/sessions - Create new chat session
 export async function POST(req: NextRequest) {
+  // 新しい会話は聞き手の部屋（/api/rooms）で始める。人間相談を戻すまで、ここからは作らない
+  if (!HUMAN_CONSULT_ENABLED) {
+    return NextResponse.json({ error: "この機能はいま止めています" }, { status: 403 });
+  }
+
   const authResult = await authenticateRequest(req);
   if ("error" in authResult) return authResult.error;
   const { payload } = authResult;

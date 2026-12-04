@@ -6,6 +6,7 @@
  * /v1/summarize-context で要約し、暗号化してセッションに保存する。
  */
 
+import { isCrisisFlagActive } from "./crisis-flag";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { yamiiClient } from "@/lib/yamii-client";
@@ -69,14 +70,28 @@ export async function updateSessionSummaryIfNeeded(
     );
     if (!plan) return;
 
-    const messages = await prisma.chatMessage.findMany({
+    // 危機フラグ中は要約を更新しない（フラグが下りてから、危機の発話を除いて取り込む）
+    if (await isCrisisFlagActive(ownerId)) return;
+
+    const rangeMessages = await prisma.chatMessage.findMany({
       where: { sessionId },
       orderBy: { createdAt: "asc" },
       skip: plan.fromIndex,
       take: plan.toIndex - plan.fromIndex,
-      select: { role: true, content: true },
+      select: { role: true, content: true, isCrisis: true, kind: true },
     });
-    if (messages.length === 0) return;
+    if (rangeMessages.length === 0) return;
+
+    // 危機と判定された発話は、要約の入力から恒久的に外す（範囲は進めるので後から入らない）。
+    // まとめと区切りも会話そのものではないので外す
+    const messages = rangeMessages.filter((m) => !m.isCrisis && m.kind === "NORMAL");
+    if (messages.length === 0) {
+      await prisma.chatSession.update({
+        where: { id: sessionId },
+        data: { summarizedCount: plan.newSummarizedCount },
+      });
+      return;
+    }
 
     const previousSummary = session.contextSummary
       ? safeDecryptMessage(session.contextSummary, ownerId)

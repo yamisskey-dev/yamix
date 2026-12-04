@@ -11,6 +11,9 @@ import type {
   ChatSessionsResponse,
   TimelineResponse,
   TimelineConsultation,
+  RoomsResponse,
+  GenkiStatus,
+  RoomMessageResponse,
 } from "@/types";
 
 // ============================================
@@ -384,3 +387,37 @@ export const versionApi = {
 // ============================================
 
 export { ApiError, NetworkError, getHttpErrorMessage };
+
+/**
+ * 聞き手の部屋API
+ */
+export const roomApi = {
+  async getRooms(): Promise<RoomsResponse> {
+    return api.get<RoomsResponse>("/api/rooms");
+  },
+
+  /** 聞き手を選ぶ（部屋がなければ作られる） */
+  async selectListener(listenerId: string): Promise<{ sessionId: string; listenerId: string }> {
+    return api.post("/api/rooms", { listenerId });
+  },
+
+  async getGenki(): Promise<GenkiStatus> {
+    return api.get<GenkiStatus>("/api/genki");
+  },
+
+  async summarize(sessionId: string): Promise<RoomMessageResponse> {
+    return api.post(`/api/chat/sessions/${sessionId}/summary`);
+  },
+
+  async addDivider(sessionId: string): Promise<RoomMessageResponse> {
+    return api.post(`/api/chat/sessions/${sessionId}/divider`);
+  },
+
+  async getMemory(sessionId: string): Promise<{ summary: string | null }> {
+    return api.get(`/api/chat/sessions/${sessionId}/memory`);
+  },
+
+  async deleteMemory(sessionId: string): Promise<void> {
+    return api.delete(`/api/chat/sessions/${sessionId}/memory`);
+  },
+};

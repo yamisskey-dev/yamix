@@ -54,6 +54,7 @@ export function useSessionDataSync(opts: {
       responseCount,
       crisisCount: sessionData.crisisCount,
       targets: sessionData.targets,
+      listenerId: sessionData.listenerId,
     });
 
     // Build anonymous user map

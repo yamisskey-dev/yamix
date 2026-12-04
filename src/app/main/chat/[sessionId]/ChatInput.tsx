@@ -1,6 +1,8 @@
 "use client";
 
 import { lazy, Suspense, useEffect, useRef } from "react";
+import { GenkiGauge } from "@/components/GenkiGauge";
+import type { GenkiStatus } from "@/types";
 import type { SessionInfo } from "./chat-types";
 
 const LoadingSpinner = lazy(() =>
@@ -17,6 +19,13 @@ interface ChatInputProps {
   onToggleAnonymous: () => void;
   /** ローカルセッション同期中は送信不可 */
   syncPending: boolean;
+  /** 聞き手の部屋のとき: げんきのゲージと「まとめて」「区切り」を出す */
+  room?: {
+    genki?: GenkiStatus;
+    onSummary: () => void;
+    onDivider: () => void;
+    busy: boolean;
+  };
 }
 
 /** チャット入力欄（自動リサイズ・匿名トグル・送信ボタン） */
@@ -29,6 +38,7 @@ export function ChatInput({
   isAnonymousResponse,
   onToggleAnonymous,
   syncPending,
+  room,
 }: ChatInputProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -56,7 +66,9 @@ export function ChatInput({
             value={value}
             onChange={(e) => onChange(e.target.value)}
             placeholder={
-              sessionInfo?.isOwner
+              room
+                ? "話してみる"
+                : sessionInfo?.isOwner
                 ? sessionInfo.consultType === "PRIVATE"
                   ? "相談してみましょう"
                   : "メッセージを入力..."
@@ -69,7 +81,30 @@ export function ChatInput({
           />
 
           <div className="flex items-center justify-between px-3 pb-3 pt-1 border-t border-base-300/30">
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 min-w-0">
+              {room && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-xs btn-ghost shrink-0"
+                    onClick={room.onSummary}
+                    disabled={isLoading || room.busy}
+                    title="今日話したことを短くまとめてもらう（げんきは減りません）"
+                  >
+                    まとめて
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-xs btn-ghost shrink-0"
+                    onClick={room.onDivider}
+                    disabled={isLoading || room.busy}
+                    title="話題を分けたいときに、ここで区切る"
+                  >
+                    区切る
+                  </button>
+                  {room.genki && <GenkiGauge genki={room.genki} />}
+                </>
+              )}
               {sessionInfo && !sessionInfo.isOwner && (sessionInfo.consultType === "PUBLIC" || sessionInfo.consultType === "DIRECTED") && (
                 <button
                   type="button"
@@ -108,7 +143,7 @@ export function ChatInput({
             </button>
           </div>
         </div>
-        <p className="text-xs text-center text-base-content/40 mt-2">
+        <p className="hidden xl:block text-xs text-center text-base-content/40 mt-2">
           Shift + Enter で改行
         </p>
       </div>

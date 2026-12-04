@@ -6,6 +6,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 import { TOKEN_ECONOMY } from "@/types";
+import { refillDelta } from "./genki";
 
 // ============================================
 // 日付の境界
@@ -163,13 +164,11 @@ export async function applyDailyGrant(walletId: string): Promise<GrantResult> {
     };
   }
 
-  const newBalance = Math.min(
-    wallet.balance + config.dailyGrantAmount,
-    config.maxBalance
-  );
-  const actualGrant = newBalance - wallet.balance;
+  // 上限を超える既存の残高は、ここで上限へ丸める（actualGrant が負になる）
+  const actualGrant = refillDelta(wallet.balance, config.dailyGrantAmount, config.maxBalance);
+  const newBalance = wallet.balance + actualGrant;
 
-  if (actualGrant <= 0) {
+  if (actualGrant === 0) {
     return {
       granted: false,
       amount: 0,
@@ -370,6 +369,8 @@ export async function getRemainingRewardCapacity(
  */
 export async function getEquilibriumBalance(): Promise<number> {
   const config = await getEconomyConfig();
+  // 減衰がなければ、毎日の付与で上限に張り付く
+  if (config.decayRatePercent <= 0) return config.maxBalance;
   return config.dailyGrantAmount / (config.decayRatePercent / 100);
 }
 

@@ -135,10 +135,12 @@ export class YamiiClient {
       useCustomPrompt?: boolean;
       /** 運営が書いた聞き手の設定文 */
       persona?: string;
+      /** 今日最後の返事（問いかけで終わらせず区切らせる） */
+      closingTurn?: boolean;
     }
   ): Promise<Response> {
     // context_summary / use_custom_prompt / persona は yamii 側で追加済みだが生成型が未更新のため交差型で補う
-    const body: CounselingRequest & { context_summary?: string; use_custom_prompt?: boolean; persona?: string } = {
+    const body: CounselingRequest & { context_summary?: string; use_custom_prompt?: boolean; persona?: string; closing_turn?: boolean } = {
       message,
       user_id: userId,
       user_name: options?.userName,
@@ -147,6 +149,7 @@ export class YamiiClient {
       context_summary: options?.contextSummary,
       use_custom_prompt: options?.useCustomPrompt,
       persona: options?.persona,
+      closing_turn: options?.closingTurn,
     };
 
     const headers: Record<string, string> = {
@@ -214,6 +217,16 @@ export class YamiiClient {
       const title = firstSentence?.[0] || message;
       return title.slice(0, 50) + (title.length > 50 ? "..." : "");
     }
+  }
+
+  /** 今日のまとめを作る。危機と判定された発話は除いて渡すこと */
+  async summarizeDay(messages: ConversationMessage[], persona?: string): Promise<string> {
+    const result = await this.request<{ summary: string }>(
+      "/v1/summarize-day",
+      { method: "POST", body: JSON.stringify({ messages, persona }) },
+      { timeoutMs: COUNSELING_TIMEOUT_MS, retryable: false }
+    );
+    return result.summary;
   }
 
   async summarizeContext(

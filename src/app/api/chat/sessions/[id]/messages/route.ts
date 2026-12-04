@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { countEvent, markActiveWeek } from "@/lib/metrics";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { parseSSEJsonStream } from "@/lib/sse-parser";
@@ -16,6 +17,9 @@ import { QUERY_LIMITS, PrismaMessage, hasMentionYamii, removeMentionYamii } from
 import { getEconomyConfig, processDailyEconomy, spendYami, InsufficientYamiError } from "@/lib/economy";
 import { isCrisisFlagActive } from "@/lib/crisis-flag";
 import { resolveListenerContext } from "@/lib/listeners";
+import { decideWhenOutOfGenki, nextRefillAt } from "@/lib/genki";
+import { countExemptToday } from "@/lib/room";
+import { StreamingOutputFilter, SEXUAL_CONTENT_REPLACEMENT } from "@/lib/output-filter";
 import { isLlmAvailable, LLM_UNAVAILABLE_BODY } from "@/lib/llm-budget";
 
 const INSUFFICIENT_YAMI_BODY = { error: "YAMIが足りません。明日のBI付与をお待ちください。" };
@@ -48,8 +52,10 @@ async function saveUserMessageAndDeduct(opts: {
   generatedTitle: string | null;
   isCrisis: boolean;
   shouldHide: boolean;
+  /** げんき切れの免除として保存する（YAMI を引かない） */
+  exempt?: boolean;
 }) {
-  const { sessionId, userId, userMessage, consultCost, txType, isFirstMessage, generatedTitle, isCrisis, shouldHide } = opts;
+  const { sessionId, userId, userMessage, consultCost, txType, isFirstMessage, generatedTitle, isCrisis, shouldHide, exempt = false } = opts;
   const now = new Date();
 
   return prisma.$transaction(async (tx) => {
@@ -57,7 +63,9 @@ async function saveUserMessageAndDeduct(opts: {
     if (!wallet) throw new Error("Wallet not found");
 
     // YAMI消費は環境を問わず必ず行う（NODE_ENV の立て忘れで経済が無効化されるのを防ぐ）
-    await spendYami(tx, wallet.id, consultCost, txType);
+    if (!exempt) {
+      await spendYami(tx, wallet.id, consultCost, txType);
+    }
 
     // サーバーサイド暗号化を適用
     const content = encryptMessage(userMessage, userId);
@@ -66,6 +74,7 @@ async function saveUserMessageAndDeduct(opts: {
       data: {
         sessionId,
         role: "USER",
+        kind: exempt ? "EXEMPT" : "NORMAL",
         content,
         isCrisis,
         isHidden: shouldHide,
@@ -125,8 +134,14 @@ async function handleStreamingResponse(opts: {
   generatedTitle: string | null;
   useCustomPrompt: boolean;
   persona: string | undefined;
+  /** 今日最後の返事 */
+  closingTurn: boolean;
+  /** げんき切れの免除として応答する */
+  exempt: boolean;
+  /** 送信前の検出で危機と判定済み（免除のきっかけになった発話） */
+  crisisNow: boolean;
 }): Promise<Response> {
-  const { sessionId, userMessage, payload, session, existingMessages, consultCost, isFirstMessage, generatedTitle, useCustomPrompt, persona } = opts;
+  const { sessionId, userMessage, payload, session, existingMessages, consultCost, isFirstMessage, generatedTitle, useCustomPrompt, persona, closingTurn, exempt, crisisNow } = opts;
 
   const messageForYamii = hasMentionYamii(userMessage)
     ? removeMentionYamii(userMessage)
@@ -143,7 +158,7 @@ async function handleStreamingResponse(opts: {
     yamiiStreamResponse = await yamiiClient.sendCounselingMessageStream(
       messageForYamii,
       payload.userId,
-      { sessionId, conversationHistory: existingMessages, contextSummary, useCustomPrompt, persona }
+      { sessionId, conversationHistory: existingMessages, contextSummary, useCustomPrompt, persona, closingTurn }
     );
   } catch (error) {
     logger.error("Yamii API stream error", { sessionId }, error);
@@ -169,8 +184,9 @@ async function handleStreamingResponse(opts: {
       txType: "CONSULT_AI",
       isFirstMessage,
       generatedTitle,
-      isCrisis: false,
+      isCrisis: crisisNow,
       shouldHide: false,
+      exempt,
     }));
   } catch (error) {
     // 接続済みの yamii ストリームは読まずに閉じる（応答を生成させない）
@@ -185,6 +201,10 @@ async function handleStreamingResponse(opts: {
 
   // Proxy SSE stream with post-stream DB saves
   const encoder = new TextEncoder();
+  // 出力側のフィルタ: URL を落とし、性的な内容は応答ごと差し替える。
+  // 表示した本文と保存する本文を一致させる
+  const outputFilter = new StreamingOutputFilter();
+  let replaceSent = false;
   let fullResponse = "";
   let assistantSaved = false;
   // クライアント切断後も Yamii の応答は読み切って DB に保存する（課金済みのため）
@@ -206,7 +226,14 @@ async function handleStreamingResponse(opts: {
 
     const encryptedContent = encryptMessage(fullResponse, payload.userId);
     const assistantMsg = await prisma.chatMessage.create({
-      data: { sessionId, role: "ASSISTANT", content: encryptedContent, isCrisis, isHidden: shouldHide },
+      data: {
+        sessionId,
+        role: "ASSISTANT",
+        kind: exempt ? "EXEMPT" : "NORMAL",
+        content: encryptedContent,
+        isCrisis,
+        isHidden: shouldHide,
+      },
     });
 
     if (isCrisis) {
@@ -260,10 +287,18 @@ async function handleStreamingResponse(opts: {
           error?: string;
         }>(yamiiBody)) {
           if (data.chunk) {
-            fullResponse += data.chunk;
-            safeEnqueue({ type: "chunk", chunk: data.chunk });
+            const filtered = outputFilter.push(data.chunk);
+            if (filtered.emit) safeEnqueue({ type: "chunk", chunk: filtered.emit });
+            if (filtered.replaced && !replaceSent) {
+              replaceSent = true;
+              safeEnqueue({ type: "replace", text: SEXUAL_CONTENT_REPLACEMENT });
+              logger.warn("Assistant response replaced by output filter", { sessionId });
+            }
           } else if (data.done) {
-            const isCrisis = data.is_crisis || false;
+            const tail = outputFilter.flush();
+            if (tail) safeEnqueue({ type: "chunk", chunk: tail });
+            fullResponse = outputFilter.finish();
+            const isCrisis = data.is_crisis || crisisNow;
             const { assistantMsg, shouldHide } = await persistAssistantMessage(isCrisis);
             safeEnqueue({
               type: "done",
@@ -280,9 +315,10 @@ async function handleStreamingResponse(opts: {
         safeEnqueue({ type: "error", error: "ストリーム処理中にエラーが発生しました" });
       } finally {
         // done イベントを受け取れずに終了した場合も、受信済みの部分応答を保存する
+        if (!assistantSaved) fullResponse = outputFilter.finish();
         if (!assistantSaved && fullResponse) {
           try {
-            await persistAssistantMessage(false);
+            await persistAssistantMessage(crisisNow);
             logger.warn("Stream ended without done event; saved partial response", { sessionId });
           } catch (error) {
             logger.error("Failed to persist partial assistant response", { sessionId }, error);
@@ -418,7 +454,12 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       where: { id: sessionId },
       include: {
         // 直近の N 件を取る（古い順に並べ直して使う）
-        messages: { orderBy: { createdAt: "desc" }, take: QUERY_LIMITS.RECENT_MESSAGES },
+        // 区切りは会話ではないので AI に渡す履歴から外す
+        messages: {
+          where: { kind: { not: "DIVIDER" } },
+          orderBy: { createdAt: "desc" },
+          take: QUERY_LIMITS.RECENT_MESSAGES,
+        },
         _count: { select: { targets: true, messages: true } },
       },
     });
@@ -459,8 +500,48 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     }
     // 付与と減衰は残高画面を開かなくても、送信のたびに日付を見て実行する
     const { finalBalance } = await processDailyEconomy(wallet.id);
+
+    // げんき切れ: 部屋では危機検出だけは必ず通し、危機のときだけ保存して応答する
+    let exempt = false;
+    let crisisNow = false;
     if (finalBalance < consultCost) {
-      return NextResponse.json(INSUFFICIENT_YAMI_BODY, { status: 400 });
+      if (!session.listenerId) {
+        return NextResponse.json(INSUFFICIENT_YAMI_BODY, { status: 400 });
+      }
+
+      const exemptUsedToday = await countExemptToday(payload.userId);
+      // キーワード経路が基本。危機語があるときだけ LLM 判定に回す（落ちたら危機扱い）
+      if (exemptUsedToday === 0 && checkCrisisKeywords(userMessage)) {
+        try {
+          crisisNow = await yamiiClient.detectCrisis(
+            userMessage,
+            existingMessages.filter((m) => m.role === "user").map((m) => m.content)
+              .slice(-QUERY_LIMITS.CRISIS_WINDOW_USER_MESSAGES)
+          );
+        } catch {
+          crisisNow = true;
+        }
+      }
+
+      if (decideWhenOutOfGenki({ crisisNow, exemptUsedToday }) === "blocked") {
+        void countEvent("out_of_genki");
+        // 保存しない。入力は画面に残し、画面が窓口を出す
+        return NextResponse.json(
+          {
+            error: "今日のげんきは、ここまで。",
+            outOfGenki: true,
+            nextRefillAt: nextRefillAt().toISOString(),
+          },
+          { status: 402 }
+        );
+      }
+      exempt = true;
+      void countEvent("exempt_reply");
+    }
+
+    if (session.listenerId) {
+      void markActiveWeek(payload.userId);
+      if (isFirstMessage) void countEvent("first_message");
     }
 
     // Route to streaming or non-streaming handler
@@ -480,14 +561,20 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     if (shouldCallYamii) {
       // 聞き手の設定文と本人のカスタムプロンプトを載せるのは、聞き手の部屋
       // （PRIVATE の本人セッション）で、危機フラグが立っていないときだけ
+      // 免除中は危機対応に固定し、聞き手の口調も自作の設定も使わない
       const { persona, useCustomPrompt } = resolveListenerContext(
         session.consultType === "PRIVATE" ? session.listenerId : null,
-        await isCrisisFlagActive(payload.userId)
+        exempt || (await isCrisisFlagActive(payload.userId))
       );
+
+      // この 1 通でげんきが尽きるなら、聞き手に区切らせる
+      const closingTurn =
+        Boolean(session.listenerId) && !exempt && finalBalance - consultCost < consultCost;
 
       return handleStreamingResponse({
         sessionId, userMessage, payload, session, existingMessages,
         consultCost, isFirstMessage, generatedTitle, useCustomPrompt, persona,
+        closingTurn, exempt, crisisNow,
       });
     }
 

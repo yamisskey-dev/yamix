@@ -28,7 +28,13 @@ export interface SSEErrorEvent {
   error: string;
 }
 
-export type SSEEvent = SSEInitEvent | SSEChunkEvent | SSEDoneEvent | SSEErrorEvent;
+/** 出力側のフィルタが応答を差し替えた。ここまで表示した本文を text で置き換える */
+export interface SSEReplaceEvent {
+  type: "replace";
+  text: string;
+}
+
+export type SSEEvent = SSEInitEvent | SSEChunkEvent | SSEDoneEvent | SSEErrorEvent | SSEReplaceEvent;
 
 /**
  * SSEストリームレスポンスをパースする
@@ -40,6 +46,7 @@ export async function processSSEStream(
     onChunk?: (chunk: string) => void;
     onDone?: (event: SSEDoneEvent) => void;
     onError?: (error: string) => void;
+    onReplace?: (text: string) => void;
   }
 ): Promise<void> {
   if (!response.body) return;
@@ -57,6 +64,9 @@ export async function processSSEStream(
         break;
       case "error":
         callbacks.onError?.(event.error);
+        break;
+      case "replace":
+        callbacks.onReplace?.(event.text);
         break;
     }
   }

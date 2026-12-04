@@ -12,6 +12,7 @@ import { BookmarkProvider } from "@/contexts/BookmarkContext";
 import { authApi } from "@/lib/api-client";
 import { logger } from "@/lib/logger";
 import { clientLogger } from "@/lib/client-logger";
+import { HUMAN_CONSULT_ENABLED } from "@/lib/features";
 import type { UserProfile } from "@/types";
 
 export default function MainLayout({ children }: { children: ReactNode }) {
@@ -58,6 +59,16 @@ export default function MainLayout({ children }: { children: ReactNode }) {
     }
   }, [router]);
 
+  // 人間相談を隠している間は、タイムライン・見つける・通知を URL から開いても部屋へ戻す
+  const hiddenPage =
+    !HUMAN_CONSULT_ENABLED &&
+    ["/main/timeline", "/main/explore", "/main/notifications", "/main/user"].some((p) =>
+      pathname.startsWith(p)
+    );
+  useEffect(() => {
+    if (hiddenPage) router.replace("/main");
+  }, [hiddenPage, router]);
+
   useEffect(() => {
     // fetchUser の setState はすべて await 後（非同期の継続内）で実行されるが、
     // 現行ルールは外部定義関数の await 位置を解析しないため誤検知する
@@ -80,6 +91,7 @@ export default function MainLayout({ children }: { children: ReactNode }) {
 
   // 未読通知カウントを取得
   useEffect(() => {
+    if (!HUMAN_CONSULT_ENABLED) return;
     const fetchUnreadCount = async () => {
       try {
         const res = await fetch("/api/notifications?limit=1");

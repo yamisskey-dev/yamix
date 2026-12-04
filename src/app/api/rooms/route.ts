@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { countEvent } from "@/lib/metrics";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { authenticateRequest, parseJsonBody, ErrorResponses } from "@/lib/api-helpers";
@@ -67,6 +68,7 @@ export async function POST(req: NextRequest) {
       }),
     ]);
 
+    void countEvent("listener_select");
     return NextResponse.json({ sessionId: room.id, listenerId: room.listenerId });
   } catch (error) {
     logger.error("Select listener error:", {}, error);

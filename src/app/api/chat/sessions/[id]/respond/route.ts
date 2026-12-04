@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { HUMAN_CONSULT_ENABLED } from "@/lib/features";
+import { sanitizeAssistantText } from "@/lib/output-filter";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { authenticateRequest, parseJsonBody, ErrorResponses } from "@/lib/api-helpers";
@@ -23,6 +25,10 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
   const authResult = await authenticateRequest(req);
   if ("error" in authResult) return authResult.error;
   const { payload } = authResult;
+
+  if (!HUMAN_CONSULT_ENABLED) {
+    return NextResponse.json({ error: "この機能はいま止めています" }, { status: 403 });
+  }
 
   const { id } = await params;
 
@@ -149,6 +155,9 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
           { status: 503 }
         );
       }
+
+      // 出力側のフィルタ（URL を落とす、性的な内容は差し替える）
+      yamiiResponse.response = sanitizeAssistantText(yamiiResponse.response).text;
 
       // Save both user's message and AI response in a transaction
       const result = await prisma.$transaction(async (tx) => {

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { HUMAN_CONSULT_ENABLED } from "@/lib/features";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { safeDecryptMessage } from "@/lib/encryption";
@@ -63,6 +64,11 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     // Check authorization: owner, PUBLIC viewers, or DIRECTED targets
     const isOwner = session.userId === payload.userId;
     const isPublic = session.consultType === "PUBLIC";
+
+    // 人間相談を隠している間、公開・指名の相談は持ち主だけが読める
+    if (!isOwner && !HUMAN_CONSULT_ENABLED) {
+      return NextResponse.json({ error: "Session not found" }, { status: 404 });
+    }
 
     if (!isOwner && !isPublic) {
       // DIRECTED: allow target users
@@ -167,6 +173,10 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
 
     if (body.title !== undefined) {
       updateData.title = body.title;
+    }
+
+    if (body.consultType !== undefined && body.consultType !== "PRIVATE" && !HUMAN_CONSULT_ENABLED) {
+      return NextResponse.json({ error: "この機能はいま止めています" }, { status: 403 });
     }
 
     if (body.consultType !== undefined) {

@@ -29,6 +29,7 @@ interface ChatBubbleProps {
   isCrisis?: boolean; // 危機判定されたメッセージ
   hasSentGas?: boolean; // このメッセージにGasを送信済みかどうか
   isBlockingUser?: boolean; // このユーザーをブロック処理中かどうか
+  aiAvatar?: { src: string; name: string }; // 聞き手の部屋では AI のアバターを聞き手の立ち絵にする
 }
 
 export const ChatBubble = memo(function ChatBubble({
@@ -45,6 +46,7 @@ export const ChatBubble = memo(function ChatBubble({
   isCrisis,
   hasSentGas,
   isBlockingUser,
+  aiAvatar,
 }: ChatBubbleProps) {
   const isUser = role === "user";
   const isHuman = !!responder; // responderがいれば人間（相談者または回答者）
@@ -138,8 +140,8 @@ export const ChatBubble = memo(function ChatBubble({
             // AI avatar - Yamii icon
             <div className="w-8 h-8 rounded-full overflow-hidden ring-2 ring-primary/30 hover:ring-primary/50 transition-all duration-200 ease-smooth">
               <Image
-                src="/yamii.svg"
-                alt="Yamii"
+                src={aiAvatar?.src ?? "/yamii.svg"}
+                alt={aiAvatar?.name ?? "Yamii"}
                 width={32}
                 height={32}
                 priority

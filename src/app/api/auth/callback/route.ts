@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { countEvent } from "@/lib/metrics";
 import { createHash, randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { RedisService } from "@/lib/redis";
@@ -168,6 +169,7 @@ export async function POST(req: NextRequest) {
 
       return { user, wallet };
     });
+    void countEvent("login");
 
     const userId = result.user.id;
     const walletId = result.wallet.id;

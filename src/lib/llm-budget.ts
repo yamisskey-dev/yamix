@@ -24,6 +24,7 @@ export async function isLlmAvailable(): Promise<boolean> {
     where: {
       role: "ASSISTANT",
       responderId: null,
+      kind: { not: "DIVIDER" },
       createdAt: { gte: startOfEconomyDay() },
     },
   });
