@@ -66,6 +66,7 @@ model Profile {
   avatarUrl            String?
   allowDirectedConsult Boolean  @default(false) // 指名相談を受け付けるか（デフォルト: 拒否）
   listenerId           String?  // いま選んでいる聞き手（src/lib/listeners.ts の id）
+  customListener       String?  @db.Text // うちの子の設定文（利用者ごとの鍵で暗号化）。null は yamii から未移行
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 

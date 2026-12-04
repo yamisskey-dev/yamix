@@ -1,32 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
+import { loadCustomListenerText, saveCustomListenerText } from "@/lib/custom-listener-store";
 import { yamiiClient } from "@/lib/yamii-client";
 import { logger } from "@/lib/logger";
 import { authenticateRequest, parseJsonBody } from "@/lib/api-helpers";
 import { validateBody, updateYamiiProfileSchema } from "@/lib/validation";
 
+// うちの子の設定文は Yamix の DB に暗号化して置く（src/lib/custom-listener-store.ts）
 export async function GET(req: NextRequest) {
   const auth = await authenticateRequest(req);
   if ("error" in auth) return auth.error;
   const { payload } = auth;
 
   try {
-    const profile = await yamiiClient.getUserProfile(payload.userId);
-    return NextResponse.json(profile);
+    const explicit_profile = await loadCustomListenerText(payload.userId);
+    return NextResponse.json({ user_id: payload.userId, explicit_profile });
   } catch (error) {
-    // 404 is expected for first-time users
-    const is404 = error instanceof Error && error.message.includes("404");
-    if (is404) {
-      logger.info("User profile not found in Yamii (first-time user), returning default profile", { userId: payload.userId });
-    } else {
-      logger.error("Failed to get yamii user profile:", {}, error);
-    }
-    // Return default profile if user doesn't exist yet
-    return NextResponse.json({
-      user_id: payload.userId,
-      phase: "stranger",
-      total_interactions: 0,
-      trust_score: 0,
-    });
+    logger.error("Failed to load custom listener:", {}, error);
+    return NextResponse.json({ error: "Failed to load profile" }, { status: 500 });
   }
 }
 
@@ -42,16 +32,17 @@ export async function PATCH(req: NextRequest) {
   if (!validation.success) {
     return NextResponse.json({ error: validation.error }, { status: 400 });
   }
-  const { explicit_profile, display_name } = validation.data;
+  const { explicit_profile } = validation.data;
 
   try {
-    const result = await yamiiClient.updateUserProfile(payload.userId, {
-      explicit_profile,
-      display_name,
-    });
-    return NextResponse.json(result);
+    if (explicit_profile !== undefined) {
+      // 先に読んで、yamii に残っている平文があれば引き取って消しておく
+      await loadCustomListenerText(payload.userId);
+      await saveCustomListenerText(payload.userId, explicit_profile);
+    }
+    return NextResponse.json({ message: "User updated successfully", user_id: payload.userId });
   } catch (error) {
-    logger.error("Failed to update yamii user profile:", {}, error);
+    logger.error("Failed to save custom listener:", {}, error);
     return NextResponse.json(
       { error: "Failed to update profile" },
       { status: 500 }
@@ -66,6 +57,7 @@ export async function DELETE(req: NextRequest) {
 
   try {
     const result = await yamiiClient.deleteUserData(payload.userId);
+    await saveCustomListenerText(payload.userId, "");
     return NextResponse.json(result);
   } catch (error) {
     logger.error("Failed to delete yamii user data:", {}, error);

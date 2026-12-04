@@ -133,6 +133,8 @@ export class YamiiClient {
       conversationHistory?: ConversationMessage[];
       contextSummary?: string;
       useCustomPrompt?: boolean;
+      /** 利用者が書いた設定文（うちの子）。渡すと yamii に保存済みのものより優先される */
+      customPrompt?: string;
       /** 運営が書いた聞き手の設定文 */
       persona?: string;
       /** 今日最後の返事（問いかけで終わらせず区切らせる） */
@@ -140,7 +142,7 @@ export class YamiiClient {
     }
   ): Promise<Response> {
     // context_summary / use_custom_prompt / persona は yamii 側で追加済みだが生成型が未更新のため交差型で補う
-    const body: CounselingRequest & { context_summary?: string; use_custom_prompt?: boolean; persona?: string; closing_turn?: boolean } = {
+    const body: CounselingRequest & { context_summary?: string; use_custom_prompt?: boolean; custom_prompt?: string; persona?: string; closing_turn?: boolean } = {
       message,
       user_id: userId,
       user_name: options?.userName,
@@ -148,6 +150,7 @@ export class YamiiClient {
       conversation_history: options?.conversationHistory,
       context_summary: options?.contextSummary,
       use_custom_prompt: options?.useCustomPrompt,
+      custom_prompt: options?.customPrompt,
       persona: options?.persona,
       closing_turn: options?.closingTurn,
     };
@@ -257,6 +260,7 @@ export class YamiiClient {
     phase: string;
     total_interactions: number;
     trust_score: number;
+    explicit_profile?: string | null;
   }> {
     return this.request(`/v1/users/${encodeURIComponent(userId)}`);
   }

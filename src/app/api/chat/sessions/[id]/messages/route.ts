@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { loadCustomListenerText } from "@/lib/custom-listener-store";
 import { countEvent, markActiveWeek } from "@/lib/metrics";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
@@ -133,6 +134,7 @@ async function handleStreamingResponse(opts: {
   isFirstMessage: boolean;
   generatedTitle: string | null;
   useCustomPrompt: boolean;
+  customPrompt: string | undefined;
   persona: string | undefined;
   /** 今日最後の返事 */
   closingTurn: boolean;
@@ -141,7 +143,7 @@ async function handleStreamingResponse(opts: {
   /** 送信前の検出で危機と判定済み（免除のきっかけになった発話） */
   crisisNow: boolean;
 }): Promise<Response> {
-  const { sessionId, userMessage, payload, session, existingMessages, consultCost, isFirstMessage, generatedTitle, useCustomPrompt, persona, closingTurn, exempt, crisisNow } = opts;
+  const { sessionId, userMessage, payload, session, existingMessages, consultCost, isFirstMessage, generatedTitle, useCustomPrompt, customPrompt, persona, closingTurn, exempt, crisisNow } = opts;
 
   const messageForYamii = hasMentionYamii(userMessage)
     ? removeMentionYamii(userMessage)
@@ -158,7 +160,7 @@ async function handleStreamingResponse(opts: {
     yamiiStreamResponse = await yamiiClient.sendCounselingMessageStream(
       messageForYamii,
       payload.userId,
-      { sessionId, conversationHistory: existingMessages, contextSummary, useCustomPrompt, persona, closingTurn }
+      { sessionId, conversationHistory: existingMessages, contextSummary, useCustomPrompt, customPrompt, persona, closingTurn }
     );
   } catch (error) {
     logger.error("Yamii API stream error", { sessionId }, error);
@@ -567,13 +569,18 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         exempt || (await isCrisisFlagActive(payload.userId))
       );
 
+      // うちの子の設定文は Yamix の DB（暗号化）から読んで、この応答にだけ渡す
+      const customPrompt = useCustomPrompt
+        ? await loadCustomListenerText(payload.userId)
+        : undefined;
+
       // この 1 通でげんきが尽きるなら、聞き手に区切らせる
       const closingTurn =
         Boolean(session.listenerId) && !exempt && finalBalance - consultCost < consultCost;
 
       return handleStreamingResponse({
         sessionId, userMessage, payload, session, existingMessages,
-        consultCost, isFirstMessage, generatedTitle, useCustomPrompt, persona,
+        consultCost, isFirstMessage, generatedTitle, useCustomPrompt, customPrompt, persona,
         closingTurn, exempt, crisisNow,
       });
     }
