@@ -64,15 +64,15 @@ export default function SharedListenersPage() {
         ) : data?.listeners.length === 0 ? (
           <p className="text-sm text-base-content/40 py-8 text-center">まだ共有された聞き手はありません</p>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 items-stretch">
             {data?.listeners.map((listener) => (
               <button
                 key={listener.id}
                 type="button"
-                className="flex flex-col items-center gap-1 p-3 h-44 rounded-lg text-center bg-base-200 hover:bg-base-300 transition-colors"
+                className="flex flex-col items-stretch gap-1.5 p-2 pb-3 h-full rounded-lg text-center bg-base-200 hover:bg-base-300 transition-colors"
                 onClick={() => setOpenId(listener.id)}
               >
-                <Image src={CUSTOM_LISTENER.avatar} alt="" width={48} height={48} className="w-12 h-12 rounded-full shrink-0 bg-base-300" />
+                <Image src={CUSTOM_LISTENER.avatar} alt="" width={256} height={256} className="w-full aspect-square rounded-lg object-cover shrink-0 bg-base-300" />
                 <span className="w-full text-sm font-medium truncate">{listener.name}</span>
                 <span className="text-xs text-base-content/60 line-clamp-2 break-all">{listener.description}</span>
                 <span className="mt-auto w-full text-[11px] text-base-content/50 truncate">

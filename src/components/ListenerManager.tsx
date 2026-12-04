@@ -91,12 +91,12 @@ export function ListenerManager() {
   };
 
   const tileClass = (id: string) =>
-    `flex flex-col items-center gap-1 p-3 h-36 rounded-lg text-center transition-colors ${
+    `flex flex-col items-stretch gap-1.5 p-2 pb-3 h-full rounded-lg text-center transition-colors ${
       openId === id ? "bg-base-100 ring-2 ring-primary/50" : "bg-base-300 hover:bg-base-100"
     }`;
   const tile = (id: string, avatar: string, name: string, line: string, entry: CustomListenerEntry | null) => (
     <button key={id} type="button" className={tileClass(id)} onClick={() => toggle(id, entry)} aria-expanded={openId === id}>
-      <Image src={avatar} alt="" width={48} height={48} className="w-12 h-12 rounded-full shrink-0 bg-base-200" />
+      <Image src={avatar} alt="" width={256} height={256} className="w-full aspect-square rounded-lg object-cover shrink-0 bg-base-200" />
       <span className="flex items-center justify-center gap-1 w-full text-sm font-medium">
         <span className="truncate">{name}</span>
         {defaultId === id && <span className="badge badge-primary badge-xs shrink-0">既定</span>}
@@ -139,14 +139,14 @@ export function ListenerManager() {
         ) : error ? (
           <p className="text-sm text-base-content/60 py-2">いまは読み込めませんでした。</p>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 items-stretch">
             {PRESET_LISTENERS.map((l) => tile(l.id, l.avatar, l.name, l.tagline, null))}
             {custom.map((c) => tile(c.id, CUSTOM_LISTENER.avatar, c.name || UNNAMED, c.prompt, c))}
             {draft && !saved && tile(draft.id, CUSTOM_LISTENER.avatar, draft.name || "新しい聞き手", draft.prompt, draft)}
             {custom.length < CUSTOM_LISTENER_MAX_COUNT && !(draft && !saved) && (
               <button
                 type="button"
-                className="flex flex-col items-center justify-center gap-1 p-3 h-36 rounded-lg border border-dashed border-base-content/20 text-sm text-base-content/60 hover:bg-base-300 transition-colors"
+                className="flex flex-col items-center justify-center gap-1 p-3 h-full min-h-56 rounded-lg border border-dashed border-base-content/20 text-sm text-base-content/60 hover:bg-base-300 transition-colors"
                 onClick={() => {
                   const entry = { id: `c_${crypto.randomUUID()}`, name: "", prompt: "" };
                   setOpenId(entry.id);
