@@ -8,6 +8,7 @@ import useSWR from "swr";
 import { ChatBubble, CrisisAlert } from "@/components/ChatBubble";
 import { CrisisResources } from "@/components/CrisisResources";
 import { MemoryModal } from "@/components/MemoryModal";
+import { ShareImageModal } from "@/components/ShareImageModal";
 import { localSessionStore } from "@/lib/local-session-store";
 import { chatApi, userApi, messageApi, roomApi, api } from "@/lib/api-client";
 import { HUMAN_CONSULT_ENABLED } from "@/lib/features";
@@ -174,6 +175,16 @@ export default function ChatSessionPage({ params }: PageProps) {
   const [showMemory, setShowMemory] = useState(false);
   // 部屋を開いたときの挨拶（固定文から選ぶ。保存しない）
   const [greetingSeed] = useState(() => ({ hour: jstHour(new Date()), random: Math.random() }));
+
+  // 画像にする対象（紹介カード、または最後のやりとり）
+  const [shareImage, setShareImage] = useState<{ quote: string; ownText?: string } | null>(null);
+  const lastExchange = (() => {
+    const isPlain = (m: LocalMessage) => !m.kind || m.kind === "NORMAL";
+    const replyIndex = messages.findLastIndex((m) => m.role === "assistant" && isPlain(m) && !m.isCrisis);
+    if (replyIndex < 0) return null;
+    const own = messages.slice(0, replyIndex).findLast((m) => m.role === "user" && isPlain(m));
+    return { quote: messages[replyIndex].content, ownText: own?.content ?? "" };
+  })();
 
   // 「まとめて」「区切る」: 返ったメッセージを一覧に足す
   const addRoomMessage = async (kind: "summary" | "divider") => {
@@ -690,6 +701,13 @@ export default function ChatSessionPage({ params }: PageProps) {
         onDeleteClick={() => deleteModalRef.current?.showModal()}
         listener={listener}
         onMemoryClick={() => setShowMemory(true)}
+        onCardClick={() => listener && setShareImage({ quote: listener.tagline })}
+        onShareReplyClick={
+          // 危機フラグ中は画像の書き出しを出さない
+          genki?.canExport && lastExchange
+            ? () => setShareImage(lastExchange)
+            : undefined
+        }
       />
 
       {/* Messages Area */}
@@ -828,6 +846,15 @@ export default function ChatSessionPage({ params }: PageProps) {
             onDivider: () => addRoomMessage("divider"),
             busy: isRoomBusy,
           } : undefined}
+        />
+      )}
+
+      {listener && shareImage && (
+        <ShareImageModal
+          listener={listener}
+          quote={shareImage.quote}
+          ownText={shareImage.ownText}
+          onClose={() => setShareImage(null)}
         />
       )}
 

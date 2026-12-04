@@ -20,10 +20,14 @@ interface ChatHeaderProps {
   /** 聞き手の部屋のとき */
   listener?: Listener;
   onMemoryClick?: () => void;
+  /** 紹介カードを画像にする */
+  onCardClick?: () => void;
+  /** 最後の返事を画像にする（出せないときは渡さない） */
+  onShareReplyClick?: () => void;
 }
 
 /** チャット画面のヘッダー（タイトル・宛先・危機カウント・ブックマーク・削除） */
-export function ChatHeader({ sessionId, sessionInfo, onDeleteClick, listener, onMemoryClick }: ChatHeaderProps) {
+export function ChatHeader({ sessionId, sessionInfo, onDeleteClick, listener, onMemoryClick, onCardClick, onShareReplyClick }: ChatHeaderProps) {
   if (listener) {
     return (
       <div className="border-b border-base-300 px-4 min-h-[50px] flex items-center justify-between gap-2 bg-base-100">
@@ -51,6 +55,14 @@ export function ChatHeader({ sessionId, sessionInfo, onDeleteClick, listener, on
           <ul tabIndex={0} className="dropdown-content menu menu-sm z-20 mt-1 w-56 rounded-box bg-base-200 p-2 shadow-soft">
             <li>
               <button onClick={onMemoryClick}>{listener.name}が覚えていること</button>
+            </li>
+            {onShareReplyClick && (
+              <li>
+                <button onClick={onShareReplyClick}>最後の返事を画像にする</button>
+              </li>
+            )}
+            <li>
+              <button onClick={onCardClick}>紹介カードを画像にする</button>
             </li>
             <li>
               <Link href="/main?choose=1">聞き手を変える</Link>

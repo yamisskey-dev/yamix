@@ -475,6 +475,8 @@ export interface GenkiStatus {
   remaining: number;
   max: number;
   nextRefillAt: string;
+  /** 画像の書き出しを出してよいか（危機フラグ中は false） */
+  canExport?: boolean;
 }
 
 /** まとめ・区切りの API が返すメッセージ */

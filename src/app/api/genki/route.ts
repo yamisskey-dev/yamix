@@ -4,6 +4,7 @@ import { logger } from "@/lib/logger";
 import { authenticateRequest, ErrorResponses } from "@/lib/api-helpers";
 import { getEconomyConfig, processDailyEconomy } from "@/lib/economy";
 import { nextRefillAt, toGenki } from "@/lib/genki";
+import { isCrisisFlagActive } from "@/lib/crisis-flag";
 
 // GET /api/genki - 今日のげんき（聞き手とあと何通話せるか）
 export async function GET(req: NextRequest) {
@@ -25,6 +26,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       ...toGenki(finalBalance, config.privateConsultCost, config.maxBalance),
       nextRefillAt: nextRefillAt().toISOString(),
+      // 危機フラグ中は画像の書き出しを出さない
+      canExport: !(await isCrisisFlagActive(payload.userId)),
     });
   } catch (error) {
     logger.error("Get genki error:", {}, error);
