@@ -150,14 +150,17 @@ export default function LoginPage() {
       <main className="w-full h-full flex flex-col justify-center items-center p-6">
         {/* Logo - NeoQuesdon style */}
         <div className="mb-4 flex flex-col items-center">
-          <div className="relative text-7xl font-bold z-10">
-            <h1 className="absolute -inset-0 -z-10 bg-linear-to-r text-transparent from-purple-500 via-pink-500 to-cyan-400 bg-clip-text blur-lg">
-              Yamix
-            </h1>
-            <h1 className="text-7xl font-bold z-10 mb-2 desktop:mb-0">Yamix</h1>
-          </div>
+          <h1 className="relative z-10 mb-6">
+            <img
+              src="/yamix-logo.svg"
+              alt=""
+              aria-hidden="true"
+              className="absolute inset-0 -z-10 w-24 h-24 blur-lg"
+            />
+            <img src="/yamix-logo.svg" alt="Yamix" width={96} height={96} className="w-24 h-24" />
+          </h1>
           <span className="font-thin tracking-wider text-base desktop:text-lg">
-            AIと人間が寄り添う、Misskey向け相談プラットフォーム
+            Misskeyで使える人生相談サイト
           </span>
         </div>
 
