@@ -99,6 +99,7 @@ export const createChatSessionSchema = z.object({
   isAnonymous: z.boolean().default(false).describe("匿名投稿"),
   allowAnonymousResponses: z.boolean().default(true).describe("匿名回答を許可"),
   category: z.string().max(50).nullable().optional().describe("カテゴリ（恋愛/仕事/メンタル等）"),
+  listenerId: z.string().max(60).nullable().optional().describe("この相談で話す AI（プロンプト）の id"),
   targetUserHandles: z
     .array(z.string().min(1).max(100))
     .max(20)

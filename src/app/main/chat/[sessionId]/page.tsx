@@ -4,17 +4,25 @@ import { useState, useRef, useEffect, use, lazy, Suspense } from "react";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { ChatBubble, CrisisAlert } from "@/components/ChatBubble";
+import { CrisisResources } from "@/components/CrisisResources";
+import { MemoryModal } from "@/components/MemoryModal";
+import { ShareImageModal } from "@/components/ShareImageModal";
 import { localSessionStore } from "@/lib/local-session-store";
-import { chatApi, userApi, messageApi, api } from "@/lib/api-client";
+import { chatApi, userApi, messageApi, aiChatApi, api } from "@/lib/api-client";
+import { displayListener, pickGreeting } from "@/lib/listeners";
+import { useListeners } from "@/hooks/useListeners";
+import { formatRefillTime, jstHour } from "@/lib/genki-display";
 import { clientLogger } from "@/lib/client-logger";
 import { useToastActions } from "@/components/Toast";
 import type { ChatSessionWithMessages } from "@/types";
 import { messageQueue } from "@/lib/message-queue";
+import { snoozeCrisisAlert, isCrisisAlertSnoozed } from "@/lib/crisis-resources";
 import { indexedDB } from "@/lib/indexed-db";
 import { hasMentionYamii } from "@/lib/constants";
 import {
   fetcher,
   checkCrisisAlert,
+  transformMessage,
   type LocalMessage,
   type SessionInfo,
 } from "./chat-types";
@@ -132,6 +140,73 @@ export default function ChatSessionPage({ params }: PageProps) {
   const [sessionInfo, setSessionInfo] = useState<SessionInfo | null>(null);
   const [sentGasMessageIds, setSentGasMessageIds] = useState<Set<string>>(new Set());
 
+  // 本人の AI 相談（げんき、まとめ、区切り、覚えていることを出す）
+  const isAiChat = !!sessionInfo?.isOwner && sessionInfo.consultType === "PRIVATE";
+  // この相談で話すプロンプト（指定がなければ既定のプロンプト。どちらも無ければ素の AI）
+  const { data: listeners } = useListeners();
+  const listener = isAiChat
+    ? displayListener(sessionInfo.listenerId ?? listeners?.defaultListenerId, listeners?.custom ?? [])
+    : undefined;
+  const aiAvatar = listener ? { src: listener.avatar, name: listener.name } : undefined;
+
+  // 今日のげんき（取れないときはゲージを出さない）
+  const { data: genki, mutate: mutateGenki } = useSWR(
+    isAiChat ? "/api/genki" : null,
+    async () => {
+      const status = await aiChatApi.getGenki();
+      return { ...status, refillLabel: formatRefillTime(status.nextRefillAt, new Date()) };
+    },
+    { revalidateOnFocus: false, shouldRetryOnError: false }
+  );
+  // げんき切れ（402）を受けたときの、回復時刻の表示
+  const [outOfGenkiLabel, setOutOfGenkiLabel] = useState<string | null>(null);
+  const refillLabel = outOfGenkiLabel ?? (genki?.remaining === 0 ? genki.refillLabel : null);
+
+  const [isRoomBusy, setIsRoomBusy] = useState(false);
+  const [showMemory, setShowMemory] = useState(false);
+  // 相談を開いたときの挨拶（固定文から選ぶ。保存しない）
+  const [greetingSeed] = useState(() => ({ hour: jstHour(new Date()), random: Math.random() }));
+
+  // 画像にする対象（紹介カード、または最後のやりとり）
+  const [shareImage, setShareImage] = useState<{ quote: string; ownText?: string } | null>(null);
+  const lastExchange = (() => {
+    const isPlain = (m: LocalMessage) => !m.kind || m.kind === "NORMAL";
+    const replyIndex = messages.findLastIndex((m) => m.role === "assistant" && isPlain(m) && !m.isCrisis);
+    if (replyIndex < 0) return null;
+    const own = messages.slice(0, replyIndex).findLast((m) => m.role === "user" && isPlain(m));
+    return { quote: messages[replyIndex].content, ownText: own?.content ?? "" };
+  })();
+
+  // 「まとめて」「区切る」: 返ったメッセージを一覧に足す
+  const addRoomMessage = async (kind: "summary" | "divider") => {
+    setIsRoomBusy(true);
+    try {
+      const { message } = await (kind === "summary"
+        ? aiChatApi.summarize(sessionId)
+        : aiChatApi.addDivider(sessionId));
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: message.id,
+          role: "assistant",
+          content: message.content,
+          timestamp: new Date(message.createdAt),
+          kind: message.kind,
+        },
+      ]);
+    } catch (error) {
+      clientLogger.error("Room message error:", error);
+      // 上限（429）などは不調ではないので、error 色にしない
+      toast.info(
+        error instanceof Error
+          ? error.message
+          : kind === "summary" ? "いまはまとめられませんでした" : "区切りを入れられませんでした"
+      );
+    } finally {
+      setIsRoomBusy(false);
+    }
+  };
+
   // Track server session ID for local sessions (triggers initial message send)
   const [pendingServerSessionId, setPendingServerSessionId] = useState<string | null>(() => {
     // Initialize from sessionStorage if available
@@ -142,6 +217,38 @@ export default function ChatSessionPage({ params }: PageProps) {
   });
 
   const anonymousUserMapRef = useRef<Map<string, string>>(new Map());
+
+  // 古いメッセージの読み込み（最初は最新の分だけ届く）
+  const [olderState, setOlderState] = useState<{ loading: boolean; hasMore: boolean | null }>({
+    loading: false,
+    hasMore: null,
+  });
+  const hasOlderMessages = olderState.hasMore ?? sessionData?.hasMoreMessages ?? false;
+
+  const loadOlderMessages = async () => {
+    const oldest = messages[0];
+    if (!oldest || !sessionData || !currentUser || olderState.loading) return;
+    setOlderState((s) => ({ ...s, loading: true }));
+    try {
+      const res = await fetch(
+        `/api/chat/sessions/${sessionId}?before=${encodeURIComponent(oldest.id)}`
+      );
+      if (!res.ok) throw new Error("古いメッセージを読み込めませんでした");
+      const older: ChatSessionWithMessages = await res.json();
+      const isOwner = sessionData.userId === currentUser.id;
+      setMessages((prev) => [
+        ...older.messages.map((m) =>
+          transformMessage(m, isOwner, currentUser.id, sessionData.isAnonymous, sessionData.user, anonymousUserMapRef.current)
+        ),
+        ...prev,
+      ]);
+      setOlderState({ loading: false, hasMore: older.hasMoreMessages ?? false });
+    } catch (error) {
+      clientLogger.error("Load older messages error:", error);
+      toast.error(error instanceof Error ? error.message : "古いメッセージを読み込めませんでした");
+      setOlderState((s) => ({ ...s, loading: false }));
+    }
+  };
 
   // Track when streaming just completed to prevent SWR overwrite
   const streamingJustCompletedRef = useRef(false);
@@ -184,7 +291,7 @@ export default function ChatSessionPage({ params }: PageProps) {
   // Auto-scroll
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, isLoading]);
+  }, [messages, isLoading, refillLabel]);
 
   // Poll for new messages with adaptive backoff
   usePollingMessages({
@@ -329,6 +436,17 @@ export default function ChatSessionPage({ params }: PageProps) {
 
         if (!res.ok) {
           const data = await res.json();
+          if (data.outOfGenki) {
+            // げんき切れ: この発話は保存されていない。入力欄に戻し、窓口の面を出す
+            setMessages((prev) => prev.filter((m) => m.id !== userMessage.id));
+            setInputValue(messageContent);
+            setOutOfGenkiLabel(formatRefillTime(data.nextRefillAt, new Date()));
+            setIsLoading(false);
+            mutateGenki();
+            return;
+          }
+          // AI が止まっているあいだも、窓口だけは静的に出す
+          if (data.llmUnavailable) setShowCrisisAlert(true);
           throw new Error(data.error || "メッセージの送信に失敗しました");
         }
 
@@ -349,6 +467,12 @@ export default function ChatSessionPage({ params }: PageProps) {
         await localSessionStore.updateMessage(sessionId, userMessage.id, {
           synced: true,
         });
+        setOutOfGenkiLabel(null);
+        // げんきを使い切ったら、プロンプトが今日のまとめを出して閉じる
+        const genkiAfter = await mutateGenki();
+        if (genkiAfter?.remaining === 0) {
+          void addRoomMessage("summary");
+        }
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : "エラーが発生しました";
         setError(errorMessage);
@@ -552,6 +676,13 @@ export default function ChatSessionPage({ params }: PageProps) {
     return <ChatSkeleton />;
   }
 
+  // 「しばらく表示しない」が効くのは PRIVATE 以外だけ（本人の PRIVATE 相談では必ず出す）
+  const crisisAlertSnoozed =
+    showCrisisAlert &&
+    sessionInfo != null &&
+    sessionInfo.consultType !== "PRIVATE" &&
+    isCrisisAlertSnoozed();
+
   return (
     <div className="flex-1 flex flex-col h-full">
       {/* Header - Always visible to prevent layout shift */}
@@ -559,22 +690,36 @@ export default function ChatSessionPage({ params }: PageProps) {
         sessionId={sessionId}
         sessionInfo={sessionInfo}
         onDeleteClick={() => deleteModalRef.current?.showModal()}
+        listener={listener}
+        onMemoryClick={isAiChat && !isLocalSession ? () => setShowMemory(true) : undefined}
+        onCardClick={() => listener && setShareImage({ quote: listener.tagline })}
+        onShareReplyClick={
+          // 危機フラグ中は画像の書き出しを出さない
+          genki?.canExport && lastExchange
+            ? () => setShareImage(lastExchange)
+            : undefined
+        }
       />
 
       {/* Messages Area */}
       <div className="flex-1 overflow-y-auto p-4 space-y-2">
         <div className="max-w-6xl mx-auto">
-          {showCrisisAlert && (
+          {showCrisisAlert && !crisisAlertSnoozed && (
             <CrisisAlert
               onClose={() => setShowCrisisAlert(false)}
-              onDisable={() => {
-                localStorage.setItem("yamix_crisis_alert_disabled", "true");
-                setShowCrisisAlert(false);
-              }}
+              // 本人の PRIVATE 相談で出た窓口は、先送りさせない
+              onSnooze={
+                sessionInfo?.consultType === "PRIVATE"
+                  ? undefined
+                  : () => {
+                      snoozeCrisisAlert();
+                      setShowCrisisAlert(false);
+                    }
+              }
             />
           )}
 
-          {messages.length === 0 && !isLoading && !showCrisisAlert && (
+          {messages.length === 0 && !isLoading && !showCrisisAlert && !listener && (
             <div className="flex flex-col items-center justify-center h-full text-center py-20">
               <p className="text-base-content/50 text-lg">
                 今日はどうしましたか？
@@ -582,7 +727,43 @@ export default function ChatSessionPage({ params }: PageProps) {
             </div>
           )}
 
-          {messages.map((msg) => (
+          {messages.length === 0 && !isLoading && listener && (
+            <ChatBubble
+              role="assistant"
+              content={pickGreeting(listener, greetingSeed.hour, () => greetingSeed.random)}
+              aiAvatar={aiAvatar}
+            />
+          )}
+
+          {hasOlderMessages && messages.length > 0 && (
+            <div className="flex justify-center py-2">
+              <button
+                className="btn btn-ghost btn-sm"
+                onClick={loadOlderMessages}
+                disabled={olderState.loading}
+              >
+                {olderState.loading ? "読み込み中..." : "前のメッセージを読む"}
+              </button>
+            </div>
+          )}
+
+          {messages.map((msg) => msg.kind === "DIVIDER" ? (
+            <div key={msg.id} className="divider my-4 text-xs text-base-content/40">
+              {msg.timestamp.toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" })}
+            </div>
+          ) : msg.kind === "SUMMARY" ? (
+            <div key={msg.id} className="card bg-base-200 my-3 max-w-2xl mx-auto">
+              <div className="card-body p-4 gap-2">
+                <h2 className="text-xs font-medium text-base-content/60">
+                  今日のまとめ
+                  <time className="ml-2 font-normal opacity-70">
+                    {msg.timestamp.toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" })}
+                  </time>
+                </h2>
+                <p className="text-sm whitespace-pre-wrap break-words leading-relaxed">{msg.content}</p>
+              </div>
+            </div>
+          ) : (
             <ChatBubble
               key={msg.id}
               role={msg.role}
@@ -597,6 +778,7 @@ export default function ChatSessionPage({ params }: PageProps) {
               isCrisis={sessionInfo?.consultType !== "PRIVATE" ? msg.isCrisis : undefined}
               hasSentGas={sentGasMessageIds.has(msg.id)}
               isBlockingUser={msg.responder?.responderId === blockTargetId && isBlocking}
+              aiAvatar={aiAvatar}
             />
           ))}
 
@@ -608,6 +790,24 @@ export default function ChatSessionPage({ params }: PageProps) {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
               </svg>
               <span>{error}</span>
+            </div>
+          )}
+
+          {/* げんき切れ: 検出結果と無関係に、窓口を同じ面に出す */}
+          {isAiChat && refillLabel !== null && (
+            <div className="card bg-base-200 my-3 max-w-2xl mx-auto" role="status">
+              <div className="card-body p-4 gap-3">
+                <p className="text-sm">
+                  今日のげんきはおしまい。{refillLabel ? `${refillLabel} に戻るよ。` : "また話そう。"}
+                </p>
+                <p className="text-xs text-base-content/60">
+                  書きかけの言葉は入力欄に残してあります。
+                </p>
+                <div>
+                  <h2 className="text-sm font-medium mb-2">今すぐつらいとき</h2>
+                  <CrisisResources />
+                </div>
+              </div>
             </div>
           )}
 
@@ -625,7 +825,31 @@ export default function ChatSessionPage({ params }: PageProps) {
         isAnonymousResponse={isAnonymousResponse}
         onToggleAnonymous={() => setIsAnonymousResponse(!isAnonymousResponse)}
         syncPending={!!(isLocalSession && localSession && !localSession.synced)}
+        aiChat={isAiChat ? {
+          genki,
+          onSummary: () => addRoomMessage("summary"),
+          onDivider: () => addRoomMessage("divider"),
+          // サーバーに作られる前の相談には、まとめも区切りも入れられない
+          busy: isRoomBusy || isLocalSession,
+        } : undefined}
       />
+
+      {listener && shareImage && (
+        <ShareImageModal
+          listener={listener}
+          quote={shareImage.quote}
+          ownText={shareImage.ownText}
+          onClose={() => setShareImage(null)}
+        />
+      )}
+
+      {isAiChat && showMemory && (
+        <MemoryModal
+          sessionId={sessionId}
+          listenerName={listener?.name ?? "AI"}
+          onClose={() => setShowMemory(false)}
+        />
+      )}
 
       {/* Delete Confirmation Modal */}
       <Suspense fallback={null}>

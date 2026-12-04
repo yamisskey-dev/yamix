@@ -1,4 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isListenerId } from "@/lib/listeners";
+import { loadCustomListeners } from "@/lib/custom-listener-store";
+import { countEvent } from "@/lib/metrics";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import type { ChatSessionListItem, ChatSessionsResponse } from "@/types";
@@ -184,7 +187,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: validation.error }, { status: 400 });
     }
 
-    const { consultType, isAnonymous, allowAnonymousResponses, category, targetUserHandles, initialMessage } = validation.data;
+    const { consultType, isAnonymous, allowAnonymousResponses, category, targetUserHandles, initialMessage, listenerId } = validation.data;
+
+    // プロンプト（どの AI に話すか）: 運営のプロンプトか、自分で作ったプロンプトだけ
+    if (listenerId && !isListenerId(listenerId)) {
+      const customs = await loadCustomListeners(payload.userId);
+      if (!customs.some((c) => c.id === listenerId)) {
+        return NextResponse.json({ error: "プロンプトが見つかりません" }, { status: 400 });
+      }
+    }
+    if (listenerId) void countEvent("listener_select");
 
     // DIRECTED: 指名先ユーザーを検索
     let targetUserIds: string[] = [];
@@ -265,6 +277,7 @@ export async function POST(req: NextRequest) {
           isAnonymous,
           allowAnonymousResponses,
           category,
+          listenerId: listenerId ?? null,
           ...(consultType === "DIRECTED" && targetUserIds.length > 0 && {
             targets: {
               create: targetUserIds.map((uid) => ({ userId: uid })),

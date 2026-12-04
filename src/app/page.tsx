@@ -1,99 +1,32 @@
 "use client";
 
+import { Sidebar } from "@/components/Sidebar";
+import { LoginDialog } from "@/components/LoginDialog";
+import { PENDING_FIRST_MESSAGE_KEY } from "@/lib/pending-first-message";
+import { loginErrorMessage } from "@/lib/misskey-host";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { useForm, SubmitHandler } from "react-hook-form";
-import { Modal } from "@/components/Modal";
+import { useEffect, useState } from "react";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 
-interface FormValue {
-  address: string;
-}
-
-function convertHost(urlOrHostOrHandle: string): string {
-  // Handle URL format (https://example.com/)
-  const urlRegex = /\/\/([^/@\s]+)(:[0-9]{1,5})?\/?/;
-  const matchedHostFromUrl = urlOrHostOrHandle.match(urlRegex)?.[1];
-
-  // Handle handle format (@user@example.com)
-  const handleRegex = /@([^@\s]+)$/;
-  const matchedHostFromHandle = urlOrHostOrHandle.match(handleRegex)?.[1];
-
-  if (matchedHostFromUrl) {
-    return matchedHostFromUrl.toLowerCase();
-  } else if (matchedHostFromHandle) {
-    return matchedHostFromHandle.toLowerCase();
-  }
-
-  return urlOrHostOrHandle.toLowerCase().trim();
-}
-
-export default function LoginPage() {
-  const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string>();
+export default function LandingPage() {
   const [checkingAuth, setCheckingAuth] = useState(true);
-  const errorModalRef = useRef<HTMLDialogElement>(null);
   const router = useRouter();
+  const [firstMessage, setFirstMessage] = useState("");
+  // Misskey から失敗で戻ってきたとき（?error=）は、理由を添えてログインを開く
+  const [loginError] = useState(() =>
+    typeof window === "undefined" ? null : loginErrorMessage(new URLSearchParams(window.location.search).get("error"))
+  );
+  const [showLogin, setShowLogin] = useState(loginError !== null);
 
-  const {
-    register,
-    formState: { errors },
-    handleSubmit,
-    setValue,
-  } = useForm<FormValue>({ defaultValues: { address: "" } });
-
-  // Check if already logged in
+  // すでにログインしていれば、ホームへ
   useEffect(() => {
-    const checkAuth = async () => {
-      try {
-        const res = await fetch("/api/auth/me");
-        if (res.ok) {
-          router.replace("/main");
-          return;
-        }
-      } catch {
-        // Not logged in
-      }
-      setCheckingAuth(false);
-    };
-
-    // Restore last used server
-    const lastServer = localStorage.getItem("yamix_server");
-    if (lastServer) {
-      setValue("address", lastServer);
-    }
-
-    checkAuth();
-  }, [router, setValue]);
-
-  const onSubmit: SubmitHandler<FormValue> = async (data) => {
-    setIsLoading(true);
-
-    const host = convertHost(data.address);
-    localStorage.setItem("yamix_server", host);
-
-    try {
-      const res = await fetch("/api/auth/misskey-login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ host }),
-      });
-
-      if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.error || "Login failed");
-      }
-
-      const authSession = await res.json();
-
-      // Redirect to Misskey auth page
-      window.location.assign(authSession.url);
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Login failed");
-      errorModalRef.current?.showModal();
-      setIsLoading(false);
-    }
-  };
+    fetch("/api/auth/me")
+      .then((res) => {
+        if (res.ok) router.replace("/main");
+        else setCheckingAuth(false);
+      })
+      .catch(() => setCheckingAuth(false));
+  }, [router]);
 
   if (checkingAuth) {
     return (
@@ -104,17 +37,26 @@ export default function LoginPage() {
     );
   }
 
-  return (
-    <div className="w-screen h-screen absolute flex flex-col items-center justify-center">
-      {/* Animated background */}
-      <div className="animated-bg" />
+  // 送信やナビゲーションを押したら、ログインを促す
+  const openLogin = () => setShowLogin(true);
 
-      {/* GitHub Corner */}
+  return (
+    <div className="h-screen flex">
+      {/* ログイン後と同じナビゲーション（未ログインでは、押すとログインを促す） */}
+      <aside
+        className="hidden xl:block h-screen w-[260px] shrink-0 border-r border-base-300 bg-base-300/80"
+        role="navigation"
+        aria-label="メインナビゲーション"
+      >
+        <Sidebar onGuestAction={openLogin} />
+      </aside>
+
+      {/* GitHub コーナー（デスクトップ表示のときだけ） */}
       <a
         href="https://github.com/yamisskey-dev/yamix"
         target="_blank"
         rel="noopener noreferrer"
-        className="github-corner"
+        className="github-corner hidden xl:block"
         aria-label="View source on GitHub"
       >
         <svg
@@ -147,79 +89,68 @@ export default function LoginPage() {
         </svg>
       </a>
 
-      <main className="w-full h-full flex flex-col justify-center items-center p-6">
-        {/* Logo - NeoQuesdon style */}
-        <div className="mb-4 flex flex-col items-center">
-          <h1 className="relative z-10 mb-6">
-            <img
-              src="/yamix-logo.svg"
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-0 -z-10 w-24 h-24 blur-lg"
-            />
-            <img src="/yamix-logo.svg" alt="Yamix" width={96} height={96} className="w-24 h-24" />
-          </h1>
-          <span className="font-thin tracking-wider text-base desktop:text-lg">
-            Misskeyで使える人生相談サイト
+      <main className="flex-1 flex flex-col h-full min-w-0">
+        <header className="xl:hidden flex items-center justify-between h-14 px-4">
+          <span className="flex items-center gap-2">
+            <img src="/yamix-logo.svg" alt="" width={32} height={32} className="w-8 h-8" />
+            <span className="font-bold">Yamix</span>
           </span>
-        </div>
+          <button type="button" className="btn btn-primary btn-sm rounded-full px-4" onClick={openLogin}>
+            ログイン
+          </button>
+        </header>
 
-        {/* Login Form - NeoQuesdon style horizontal layout */}
-        <div className="flex flex-col desktop:flex-row items-center">
-          <form
-            className="flex flex-col desktop:flex-row"
-            onSubmit={(e) => void handleSubmit(onSubmit)(e)}
-            id="urlInputForm"
-          >
-            {errors.address?.type === "pattern" && (
-              <div
-                className="tooltip tooltip-open tooltip-error transition-opacity"
-                data-tip="有効なサーバーアドレスを入力してください"
-              />
-            )}
-            {errors.address?.message === "required" && (
-              <div
-                className="tooltip tooltip-open tooltip-error transition-opacity"
-                data-tip="サーバーアドレスを入力してください"
-              />
-            )}
-            <input
-              id="serverNameInput"
-              {...register("address", {
-                pattern: /\./,
-                required: "required",
-              })}
-              placeholder="yami.ski"
-              className="w-full input text-lg desktop:text-3xl mb-4 desktop:mb-0"
-              disabled={isLoading}
-              autoComplete="url"
-            />
-          </form>
-          <div className="flex flex-row items-center">
-            <button
-              type="submit"
-              className={`btn ml-4 ${isLoading ? "btn-disabled" : "btn-primary"}`}
-              form="urlInputForm"
-              disabled={isLoading}
+        <div className="flex-1 flex flex-col items-center justify-center px-4 pb-[12vh]">
+          <div className="w-full max-w-3xl">
+            <img src="/yamix-logo.svg" alt="" width={48} height={48} className="w-12 h-12 mx-auto mb-5" />
+            <h1 className="text-2xl xl:text-[28px] text-center mb-8">今日はどうしましたか？</h1>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                openLogin();
+              }}
             >
-              {isLoading ? (
-                <LoadingSpinner size="xs" inline />
-              ) : (
-                <span>ログイン</span>
-              )}
-            </button>
+              <div className="bg-base-200/60 rounded-[28px] border border-base-300/50 shadow-sm">
+                <textarea
+                  value={firstMessage}
+                  onChange={(e) => setFirstMessage(e.target.value)}
+                  placeholder="相談してみましょう"
+                  className="w-full resize-none min-h-[3.5rem] px-5 pt-4 pb-2 bg-transparent border-0 outline-hidden focus:outline-hidden focus:ring-0 focus:border-0"
+                  rows={1}
+                  maxLength={500}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      openLogin();
+                    }
+                  }}
+                />
+                <div className="flex items-center justify-end px-3 pb-3">
+                  <button type="submit" className="btn btn-primary btn-circle btn-sm" aria-label="送信">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 10.5 12 3m0 0 7.5 7.5M12 3v18" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </form>
           </div>
         </div>
+        <p className="text-xs text-center text-base-content/50 px-4 py-3">
+          送信するにはログインが必要です。相手は AI で、専門家ではありません。
+        </p>
       </main>
 
-
-      {/* Error Modal */}
-      <Modal
-        ref={errorModalRef}
-        title="エラー"
-        body={errorMessage || "ログインに失敗しました"}
-        buttonText="OK"
-      />
+      {showLogin && (
+        <LoginDialog
+          initialError={loginError}
+          onBeforeRedirect={() => {
+            // ここで書いた 1 通は、ログイン後に相談の入力欄へ引き継ぐ
+            if (firstMessage.trim()) sessionStorage.setItem(PENDING_FIRST_MESSAGE_KEY, firstMessage.trim());
+          }}
+          onClose={() => setShowLogin(false)}
+        />
+      )}
     </div>
   );
 }

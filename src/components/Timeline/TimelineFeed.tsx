@@ -6,13 +6,11 @@ import { LoadingSpinner } from "@/components/LoadingSpinner";
 import type { TimelineConsultation } from "@/types";
 import { timelineApi } from "@/lib/api-client";
 import { clientLogger } from "@/lib/client-logger";
+import { useUser } from "@/contexts/UserContext";
 
 export function TimelineFeed() {
-  // 自分の投稿判定用（localStorage から遅延初期化）
-  const [currentUserHandle] = useState<string | undefined>(() => {
-    if (typeof window === "undefined") return undefined;
-    return localStorage.getItem("yamix_handle") || undefined;
-  });
+  // 自分の投稿判定用
+  const currentUserHandle = useUser().user?.handle;
   const [consultations, setConsultations] = useState<TimelineConsultation[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);

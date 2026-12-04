@@ -1,5 +1,7 @@
 "use client";
 
+import { ListenerAvatar } from "@/components/ListenerAvatar";
+import { CrisisResources } from "@/components/CrisisResources";
 import { memo } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -28,6 +30,7 @@ interface ChatBubbleProps {
   isCrisis?: boolean; // 危機判定されたメッセージ
   hasSentGas?: boolean; // このメッセージにGasを送信済みかどうか
   isBlockingUser?: boolean; // このユーザーをブロック処理中かどうか
+  aiAvatar?: { src: string; name: string }; // プロンプトを選んだ相談では、AI のアバターをプロンプトのアイコンにする
 }
 
 export const ChatBubble = memo(function ChatBubble({
@@ -44,6 +47,7 @@ export const ChatBubble = memo(function ChatBubble({
   isCrisis,
   hasSentGas,
   isBlockingUser,
+  aiAvatar,
 }: ChatBubbleProps) {
   const isUser = role === "user";
   const isHuman = !!responder; // responderがいれば人間（相談者または回答者）
@@ -136,14 +140,18 @@ export const ChatBubble = memo(function ChatBubble({
           ) : (
             // AI avatar - Yamii icon
             <div className="w-8 h-8 rounded-full overflow-hidden ring-2 ring-primary/30 hover:ring-primary/50 transition-all duration-200 ease-smooth">
-              <Image
-                src="/yamii.svg"
-                alt="Yamii"
-                width={32}
-                height={32}
-                priority
-                className="w-full h-full object-cover"
-              />
+              {aiAvatar ? (
+                <ListenerAvatar src={aiAvatar.src} size={32} className="w-full h-full" />
+              ) : (
+                <Image
+                  src="/yamii.svg"
+                  alt="Yamii"
+                  width={32}
+                  height={32}
+                  priority
+                  className="w-full h-full object-cover"
+                />
+              )}
             </div>
           )}
         </div>
@@ -248,10 +256,11 @@ export const ChatBubble = memo(function ChatBubble({
 
 interface CrisisAlertProps {
   onClose: () => void;
-  onDisable: () => void;
+  /** 渡さなければ「しばらく表示しない」は出さない（本人の PRIVATE 相談で危機を検出したとき） */
+  onSnooze?: () => void;
 }
 
-export const CrisisAlert = memo(function CrisisAlert({ onClose, onDisable }: CrisisAlertProps) {
+export const CrisisAlert = memo(function CrisisAlert({ onClose, onSnooze }: CrisisAlertProps) {
   return (
     <div className="chat chat-start animate-fade-in">
       <div className="chat-image avatar">
@@ -267,16 +276,16 @@ export const CrisisAlert = memo(function CrisisAlert({ onClose, onDisable }: Cri
         </div>
       </div>
       <div className="chat-bubble chat-assistant shadow-soft border border-warning/20">
-        <p className="whitespace-pre-wrap break-words leading-relaxed">
-          つらい気持ちを感じていませんか？ 24時間チャット相談:{" "}
-          <a href="https://talkme.jp/" target="_blank" rel="noopener noreferrer" className="link link-primary link-hover-underline">
-            あなたのいばしょ
-          </a>
+        <p className="break-words leading-relaxed mb-2">
+          つらい気持ちを感じていませんか？ 人に話せる窓口があります。
         </p>
+        <CrisisResources />
         <div className="flex justify-end gap-2 mt-2">
-          <button className="btn btn-xs btn-ghost opacity-60 hover:opacity-100 transition-opacity duration-150" onClick={onDisable}>
-            今後表示しない
-          </button>
+          {onSnooze && (
+            <button className="btn btn-xs btn-ghost opacity-60 hover:opacity-100 transition-opacity duration-150" onClick={onSnooze}>
+              しばらく表示しない
+            </button>
+          )}
           <button className="btn btn-xs btn-ghost transition-opacity duration-150" onClick={onClose}>
             閉じる
           </button>

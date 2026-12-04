@@ -54,6 +54,7 @@ export function useLocalSessionSync(opts: {
       currentUserId: currentUser.id,
       title: null,
       responseCount: 0,
+      listenerId: localSession.listenerId,
     });
 
     // Display local messages

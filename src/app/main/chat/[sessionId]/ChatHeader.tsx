@@ -1,7 +1,9 @@
 "use client";
 
+import { ListenerAvatar } from "@/components/ListenerAvatar";
 import { lazy, Suspense } from "react";
 import Link from "next/link";
+import type { Listener } from "@/lib/listeners";
 import { encodeHandle } from "@/lib/encode-handle";
 import { ConsultTypeIcon, getConsultTypeLabel } from "@/components/ConsultTypeIcon";
 import { CrisisStrikeIndicator } from "@/components/CrisisStrikeIndicator";
@@ -15,10 +17,21 @@ interface ChatHeaderProps {
   sessionId: string;
   sessionInfo: SessionInfo | null;
   onDeleteClick: () => void;
+  /** 本人の AI 相談で話しているプロンプト（いなければ素の AI） */
+  listener?: Listener;
+  /** 覚えていることを開く（本人の AI 相談のときだけ渡す） */
+  onMemoryClick?: () => void;
+  /** 紹介カードを画像にする */
+  onCardClick?: () => void;
+  /** 最後の返事を画像にする（出せないときは渡さない） */
+  onShareReplyClick?: () => void;
 }
 
 /** チャット画面のヘッダー（タイトル・宛先・危機カウント・ブックマーク・削除） */
-export function ChatHeader({ sessionId, sessionInfo, onDeleteClick }: ChatHeaderProps) {
+export function ChatHeader({ sessionId, sessionInfo, onDeleteClick, listener, onMemoryClick, onCardClick, onShareReplyClick }: ChatHeaderProps) {
+  // 本人の AI 相談
+  const isAiChat = !!sessionInfo?.isOwner && sessionInfo.consultType === "PRIVATE";
+
   return (
     <div className="border-b border-base-300 px-4 min-h-[50px] flex items-center justify-between bg-base-100">
       {sessionInfo && sessionInfo.title ? (
@@ -28,7 +41,20 @@ export function ChatHeader({ sessionId, sessionInfo, onDeleteClick }: ChatHeader
             <div className="shrink-0 text-base-content/40" title={getConsultTypeLabel(sessionInfo.consultType)}>
               <ConsultTypeIcon type={sessionInfo.consultType} />
             </div>
-            <h1 className="text-sm font-medium truncate">{sessionInfo.title}</h1>
+            <div className="min-w-0">
+              <h1 className="text-sm font-medium truncate">{sessionInfo.title}</h1>
+              {isAiChat && (
+                <p className="flex items-center gap-1 text-[11px] leading-tight text-base-content/50">
+                  {listener && (
+                    <>
+                      <ListenerAvatar src={listener.avatar} size={16} className="w-4 h-4 rounded-full shrink-0 bg-base-300" />
+                      <span className="shrink-0 max-w-[8rem] truncate">{listener.name}</span>
+                    </>
+                  )}
+                  <span className="truncate">AI です。専門家ではありません</span>
+                </p>
+              )}
+            </div>
             {sessionInfo.consultType === "DIRECTED" && sessionInfo.targets && sessionInfo.targets.length > 0 && (
               <div className="flex items-center gap-1 shrink-0 text-[11px] text-base-content/50">
                 <span className="truncate max-w-[200px]">
@@ -53,6 +79,32 @@ export function ChatHeader({ sessionId, sessionInfo, onDeleteClick }: ChatHeader
             <Suspense fallback={<div className="w-8 h-8" />}>
               <BookmarkButton sessionId={sessionId} />
             </Suspense>
+            {(onMemoryClick || listener) && (
+              <div className="dropdown dropdown-end shrink-0">
+                <button tabIndex={0} className="btn btn-ghost btn-xs btn-circle" aria-label="AI 相談のメニュー">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
+                    <path d="M10 3a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM10 8.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM11.5 15.5a1.5 1.5 0 10-3 0 1.5 1.5 0 003 0z" />
+                  </svg>
+                </button>
+                <ul tabIndex={0} className="dropdown-content menu menu-sm z-20 mt-1 w-56 rounded-box bg-base-200 p-2 shadow-soft">
+                  {onMemoryClick && (
+                    <li>
+                      <button onClick={onMemoryClick}>{listener?.name ?? "AI"}が覚えていること</button>
+                    </li>
+                  )}
+                  {listener && onShareReplyClick && (
+                    <li>
+                      <button onClick={onShareReplyClick}>最後の返事を画像にする</button>
+                    </li>
+                  )}
+                  {listener && (
+                    <li>
+                      <button onClick={onCardClick}>紹介カードを画像にする</button>
+                    </li>
+                  )}
+                </ul>
+              </div>
+            )}
             {sessionInfo.isOwner && (
               <button
                 className="btn btn-ghost btn-xs text-error hover:bg-error/10"

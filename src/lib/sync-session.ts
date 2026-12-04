@@ -45,6 +45,7 @@ export async function syncSessionToServer({
       body: JSON.stringify({
         consultType: localSession.consultType,
         isAnonymous: localSession.isAnonymous,
+        listenerId: localSession.listenerId ?? null,
         // Don't send initialMessage - it will be sent after sync completes
         ...(localSession.targetUserIds && {
           targetUserHandles: localSession.targetUserIds,

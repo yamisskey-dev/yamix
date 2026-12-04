@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sanitizeAssistantText } from "@/lib/output-filter";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { authenticateRequest, parseJsonBody, ErrorResponses } from "@/lib/api-helpers";
@@ -11,6 +12,8 @@ import { encryptMessage, safeDecryptMessage } from "@/lib/encryption";
 import { checkCrisisKeywords } from "@/lib/crisis";
 import { QUERY_LIMITS, PrismaMessage, hasMentionYamii, removeMentionYamii } from "@/lib/constants";
 import { validateBody, respondToSessionSchema } from "@/lib/validation";
+import { spendYami, startOfEconomyDay, InsufficientYamiError } from "@/lib/economy";
+import { isLlmAvailable, LLM_UNAVAILABLE_BODY } from "@/lib/llm-budget";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -42,8 +45,9 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       where: { id },
       include: {
         user: true,
+        // 直近の N 件を取る（古い順に並べ直して使う）
         messages: {
-          orderBy: { createdAt: "asc" },
+          orderBy: { createdAt: "desc" },
           take: QUERY_LIMITS.RECENT_MESSAGES,
         },
       },
@@ -114,8 +118,12 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
     // If @yamii is mentioned, call AI instead of saving human response
     if (hasYamiiMention) {
+      if (!(await isLlmAvailable())) {
+        return NextResponse.json(LLM_UNAVAILABLE_BODY, { status: 503 });
+      }
+
       // Prepare conversation history (decrypt messages for Yamii)
-      const existingMessages: ConversationMessage[] = sessionWithMessages.messages.map((m: PrismaMessage) => ({
+      const existingMessages: ConversationMessage[] = sessionWithMessages.messages.reverse().map((m: PrismaMessage) => ({
         role: m.role === "USER" ? "user" : "assistant",
         content: safeDecryptMessage(m.content, sessionWithMessages.userId),
       })) as ConversationMessage[];
@@ -130,6 +138,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
           payload.userId,
           {
             sessionId: id,
+            // 他人のセッションに、回答者の設定は持ち込まない（クライアントの型で送れない）
             conversationHistory: existingMessages,
           }
         );
@@ -140,6 +149,9 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
           { status: 503 }
         );
       }
+
+      // 出力側のフィルタ（URL を落とす、性的な内容は差し替える）
+      yamiiResponse.response = sanitizeAssistantText(yamiiResponse.response).text;
 
       // Save both user's message and AI response in a transaction
       const result = await prisma.$transaction(async (tx) => {
@@ -193,12 +205,8 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     // Crisis moderation for responder messages
     let moderationCrisis = false;
     try {
-      const moderationResult = await yamiiClient.sendCounselingMessage(
-        body.content.trim(),
-        payload.userId,
-        { sessionId: id }
-      );
-      moderationCrisis = moderationResult.is_crisis;
+      // 検出専用の口を使う（応答を生成しない。回答者の設定も載らない）
+      moderationCrisis = await yamiiClient.detectCrisis(body.content.trim());
     } catch {
       // Moderation failure is non-blocking; fall back to keyword check
       moderationCrisis = checkCrisisKeywords(body.content.trim());
@@ -237,25 +245,12 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     }
 
     // Execute all operations in a transaction
-    // SECURITY FIX: Use UTC to prevent timezone-based reward cap bypass
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
+    // 日付の境界は付与・減衰と同じ（JST 固定。サーバーの TZ に依存させない）
+    const today = startOfEconomyDay();
 
     const result = await prisma.$transaction(async (tx) => {
-      // 1. Deduct response cost
-      await tx.wallet.update({
-        where: { id: responderWallet.id },
-        data: { balance: { decrement: responseCost } },
-      });
-
-      // 2. Create cost transaction record
-      await tx.transaction.create({
-        data: {
-          senderId: responderWallet.id,
-          amount: -responseCost,
-          txType: "RESPONSE_COST",
-        },
-      });
+      // 1-2. Deduct response cost (残高が足りるときだけ減る) and record it
+      await spendYami(tx, responderWallet.id, responseCost, "RESPONSE_COST");
 
       // 3. Create the human response message (encrypted)
       const encryptedContent = encryptMessage(body.content.trim(), sessionWithMessages.userId);
@@ -358,6 +353,9 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       sessionPrivatized: shouldHide,
     });
   } catch (error) {
+    if (error instanceof InsufficientYamiError) {
+      return NextResponse.json({ error: "YAMIが足りません" }, { status: 400 });
+    }
     logger.error("Human response error", { sessionId: id }, error);
     return ErrorResponses.internalError();
   }

@@ -23,6 +23,8 @@ export interface OptimisticSession {
   messages: OptimisticMessage[];
   isAnonymous: boolean;
   targetUserIds?: string[];
+  /** この相談で話す AI（プロンプト）。null / 未指定は既定のプロンプト */
+  listenerId?: string | null;
   syncing: boolean;
   synced: boolean;
   error?: string;
@@ -63,6 +65,7 @@ class LocalSessionStore {
     initialMessage: string;
     isAnonymous: boolean;
     targetUserIds?: string[];
+    listenerId?: string | null;
   }): Promise<OptimisticSession> {
     const localId = `local-${crypto.randomUUID()}`;
     const now = Date.now();
@@ -82,6 +85,7 @@ class LocalSessionStore {
       messages: [initialMessageObj],
       isAnonymous: params.isAnonymous,
       targetUserIds: params.targetUserIds,
+      listenerId: params.listenerId,
       syncing: false,
       synced: false,
       createdAt: now,

@@ -1,8 +1,14 @@
 "use client";
 
+import { takePendingFirstMessage } from "@/lib/pending-first-message";
+import { takePickedListener } from "@/lib/picked-listener";
 import { useState, useRef, useEffect, useMemo, useCallback, lazy, Suspense } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { localSessionStore } from "@/lib/local-session-store";
+import { CrisisResources } from "@/components/CrisisResources";
+import { useListeners } from "@/hooks/useListeners";
+import { PRESET_LISTENERS } from "@/lib/listeners";
 
 const LoadingSpinner = lazy(() => import("@/components/LoadingSpinner").then(mod => ({ default: mod.LoadingSpinner })));
 
@@ -10,7 +16,10 @@ export default function NewChatPage() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string>();
-  const [inputValue, setInputValue] = useState("");
+  // ログイン前の画面で書いた 1 通があれば、入力欄に引き継ぐ（送るのは本人）
+  const [inputValue, setInputValue] = useState(() =>
+    typeof window === "undefined" ? "" : takePendingFirstMessage() ?? ""
+  );
   const submittingRef = useRef<boolean>(false);
   const [consultType, setConsultType] = useState<"PRIVATE" | "PUBLIC" | "DIRECTED">("PRIVATE");
   const [isAnonymous, setIsAnonymous] = useState(false);
@@ -32,7 +41,10 @@ export default function NewChatPage() {
   });
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-
+  const { data: listeners } = useListeners();
+  // 話す相手。undefined は「まだ選んでいない」（既定のプロンプトを初期値にする）、null は「おまかせ」
+  const [pickedListenerId, setPickedListenerId] = useState<string | null | undefined>(takePickedListener);
+  const listenerId = pickedListenerId === undefined ? (listeners?.defaultListenerId ?? null) : pickedListenerId;
 
   // Save user to recent history
   const saveToRecentUsers = useCallback((user: { id?: string; handle: string; displayName: string | null; avatarUrl: string | null }) => {
@@ -130,8 +142,8 @@ export default function NewChatPage() {
         initialMessage: messageContent,
         isAnonymous: consultType !== "PRIVATE" ? isAnonymous : false,
         targetUserIds: consultType === "DIRECTED" ? targetUsers.map((u) => u.handle) : undefined,
+        listenerId: consultType === "PRIVATE" ? listenerId : undefined,
       });
-
 
       // Navigate immediately for instant UX (0ms latency!)
       router.push(`/main/chat/${localSession.id}`);
@@ -144,7 +156,7 @@ export default function NewChatPage() {
       submittingRef.current = false;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inputValue, isLoading, consultType, isAnonymous, allowAnonymousResponses, targetUsers, router]);
+  }, [inputValue, isLoading, consultType, isAnonymous, allowAnonymousResponses, targetUsers, listenerId, router]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -209,14 +221,14 @@ export default function NewChatPage() {
       </div>
 
       {/* Input box */}
-      <div className="bg-base-200/50 rounded-2xl border border-base-300/50">
+      <div className="bg-base-200/60 rounded-[28px] border border-base-300/50 shadow-sm">
         {/* Textarea */}
         <textarea
           ref={textareaRef}
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
           placeholder="相談してみましょう"
-          className="w-full resize-none min-h-[5rem] px-4 pt-4 pb-2 bg-transparent border-0 outline-hidden focus:outline-hidden focus:ring-0 focus:border-0"
+          className="w-full resize-none min-h-[3.5rem] px-5 pt-4 pb-2 bg-transparent border-0 outline-hidden focus:outline-hidden focus:ring-0 focus:border-0"
           rows={1}
           onKeyDown={handleKeyDown}
           disabled={isLoading}
@@ -343,7 +355,7 @@ export default function NewChatPage() {
                   <div className="border-t border-base-300 max-h-64 overflow-y-auto">
                     {isSearching && (
                       <div className="flex items-center justify-center gap-2 py-6 text-base-content/50">
-                        <span className="loading loading-spinner loading-sm" />
+                        <LoadingSpinner size="sm" inline />
                         <span className="text-sm">検索中...</span>
                       </div>
                     )}
@@ -440,7 +452,7 @@ export default function NewChatPage() {
             aria-label="送信"
           >
             {isLoading ? (
-              <Suspense fallback={<span className="loading loading-spinner loading-xs" />}>
+              <Suspense fallback={<LoadingSpinner size="xs" inline />}>
                 <LoadingSpinner size="xs" inline />
               </Suspense>
             ) : (
@@ -455,6 +467,30 @@ export default function NewChatPage() {
             )}
           </button>
         </div>
+      </div>
+
+      {/* 話す相手（AI 相談のときだけ）。行の高さは固定して、種類を切り替えても動かないようにする */}
+      <div className={`flex items-center justify-between gap-2 mt-2 h-6 text-xs text-base-content/50 ${consultType === "PRIVATE" ? "" : "invisible"}`}>
+        <label className="flex items-center gap-1 min-w-0">
+          <span className="shrink-0">プロンプト</span>
+          <select
+            className="select select-ghost select-xs min-w-0"
+            value={listenerId ?? ""}
+            onChange={(e) => setPickedListenerId(e.target.value || null)}
+            disabled={isLoading}
+          >
+            <option value="">おまかせ</option>
+            {PRESET_LISTENERS.map((l) => (
+              <option key={l.id} value={l.id}>{l.name}</option>
+            ))}
+            {listeners?.custom.map((c) => (
+              <option key={c.id} value={c.id}>{c.name || "名前のないプロンプト"}</option>
+            ))}
+          </select>
+        </label>
+        <Link href="/main/prompts" className="shrink-0 hover:text-base-content/80 hover:underline">
+          プロンプトをさがす
+        </Link>
       </div>
 
       <p className="text-xs text-center text-base-content/40 mt-2">
@@ -473,21 +509,34 @@ export default function NewChatPage() {
     userSearchResults,
     isSearching,
     recentUsers,
+    listenerId,
+    listeners,
     handleSubmit,
     handleKeyDown,
     addTargetUser,
     removeTargetUser
   ]);
 
+  const crisisLink = (
+    <details className="mt-3 text-center">
+      <summary className="inline-block cursor-pointer text-xs text-base-content/50 hover:text-base-content/80">
+        今すぐつらいとき
+      </summary>
+      <div className="mt-2 inline-block text-left rounded-lg bg-base-200 p-3">
+        <CrisisResources />
+      </div>
+    </details>
+  );
+
   return (
     <div className="flex-1 flex flex-col h-full">
       {/* Desktop: centered layout like ChatGPT/Claude */}
-      <div className="hidden xl:flex flex-1 flex-col items-center justify-center p-4">
-        <div className="w-full max-w-2xl">
-          <p className="text-base-content/50 text-lg text-center mb-6">
-            今日はどうしましたか？
-          </p>
+      <div className="hidden xl:flex flex-1 flex-col items-center justify-center px-4 pb-[12vh]">
+        <div className="w-full max-w-3xl">
+          <img src="/yamix-logo.svg" alt="" width={48} height={48} className="w-12 h-12 mx-auto mb-5" />
+          <h1 className="text-[28px] text-center mb-8">今日はどうしましたか？</h1>
           {inputForm}
+          {crisisLink}
           {error && (
             <div className="alert alert-error text-sm mt-4" role="alert" aria-live="polite">
               <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -502,13 +551,13 @@ export default function NewChatPage() {
       {/* Mobile: greeting at center, input at bottom for easier tapping */}
       <div className="xl:hidden flex-1 flex flex-col">
         <div className="flex-1 flex flex-col items-center justify-center p-4">
-          <p className="text-base-content/50 text-lg text-center">
-            今日はどうしましたか？
-          </p>
+          <img src="/yamix-logo.svg" alt="" width={48} height={48} className="w-12 h-12 mx-auto mb-5" />
+          <h1 className="text-2xl text-center">今日はどうしましたか？</h1>
         </div>
         <div className="p-4 pt-0">
-          <div className="max-w-2xl mx-auto">
+          <div className="max-w-3xl mx-auto">
             {inputForm}
+            {crisisLink}
             {error && (
               <div className="alert alert-error text-sm mt-4" role="alert" aria-live="polite">
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">

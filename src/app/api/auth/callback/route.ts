@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createHash, randomBytes } from "crypto";
+import { isMiAuthSession } from "@/lib/misskey-host";
+import { MIAUTH_COOKIE, miAuthStateKey, clearMiAuthCookie } from "@/lib/miauth-state";
+import { countEvent } from "@/lib/metrics";
+import { randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { RedisService } from "@/lib/redis";
 import { logger } from "@/lib/logger";
 import { createJWT, createTokenCookie } from "@/lib/jwt";
-import { TOKEN_ECONOMY } from "@/types";
-import { parseJsonBody, ErrorResponses } from "@/lib/api-helpers";
+import { getEconomyConfig } from "@/lib/economy";
 import { validateExternalHost } from "@/lib/ssrf-protection";
 
 // Generate an ETH-style address (0x + 40 hex chars)
@@ -13,127 +15,98 @@ function generateAddress(): string {
   return "0x" + randomBytes(20).toString("hex");
 }
 
-interface CallbackRequest {
-  token: string;
-  host: string;
+const WEB_URL = process.env.WEB_URL || "http://localhost:3000";
+
+interface MiAuthCheck {
+  ok?: boolean;
+  user?: {
+    username?: unknown;
+    name?: unknown;
+    avatarUrl?: unknown;
+  };
 }
 
 interface MisskeyUser {
-  id: string;
   username: string;
   name?: string;
   avatarUrl?: string;
 }
 
-export async function POST(req: NextRequest) {
-  const bodyResult = await parseJsonBody<CallbackRequest>(req);
-  if ("error" in bodyResult) return bodyResult.error;
-  const data = bodyResult.data;
+// 失敗は理由のコードを付けてログイン画面へ戻す（文にするのは画面側）
+function fail(code: string): NextResponse {
+  const response = NextResponse.redirect(`${WEB_URL}/?error=${code}`, 303);
+  response.headers.append("Set-Cookie", clearMiAuthCookie());
+  return response;
+}
 
-  if (!data.token || !data.host) {
-    return NextResponse.json(
-      { error: "Token and host are required" },
-      { status: 400 }
-    );
-  }
+// GET /api/auth/callback?session=... - Misskey の許可画面から戻る
+export async function GET(req: NextRequest) {
+  const sessionId = req.nextUrl.searchParams.get("session");
+  if (!isMiAuthSession(sessionId)) return fail("state");
 
-  const { token } = data;
-  // misskey-login と同じ正規化（Redis に保存したホストと比較するため）
-  const host = data.host.toLowerCase().trim();
-
-  // SECURITY: SSRF protection - validate hostname before any external request
-  const hostValidation = await validateExternalHost(host, { skipDNSCheck: false });
-  if (!hostValidation.valid) {
-    logger.warn("SSRF attempt detected", { host, error: hostValidation.error });
-    return NextResponse.json(
-      { error: "Invalid hostname" },
-      { status: 400 }
-    );
-  }
+  // SECURITY: ログインを始めたブラウザか確かめる。
+  // これがないと、他人が自分のアカウントで許可した URL を踏ませて、その人としてログインさせられる
+  if (req.cookies.get(MIAUTH_COOKIE)?.value !== sessionId) return fail("state");
 
   try {
-    // Verify session exists
-    const sessionData = await RedisService.get(`login/misskey/${token}`);
-    if (!sessionData) {
-      return NextResponse.json(
-        { error: "Session expired or invalid" },
-        { status: 401 }
-      );
+    // 一度だけ使える（取り出したらすぐ消す）
+    const stored = await RedisService.get(miAuthStateKey(sessionId));
+    if (!stored) return fail("expired");
+    await RedisService.delete(miAuthStateKey(sessionId));
+    const { host, instanceType }: { host: string; instanceType: string } = JSON.parse(stored);
+
+    // SECURITY: SSRF 対策。開始時にも検証しているが、名前解決の結果は変わりうるので送る直前にもう一度
+    const hostValidation = await validateExternalHost(host, { skipDNSCheck: false });
+    if (!hostValidation.valid) {
+      logger.warn("SSRF attempt detected", { host, error: hostValidation.error });
+      return fail("failed");
     }
 
-    // SECURITY: ログイン開始時に保存したホストと一致することを検証する。
-    // クライアントが送る host を信用すると、別インスタンスで発行された
-    // トークンを任意のホストのユーザーとして登録できてしまう
-    const session: { host?: string; serverId?: string } = JSON.parse(sessionData);
-    if (session.host !== host) {
-      logger.warn("Session host mismatch", { host, sessionHost: session.host });
-      return NextResponse.json(
-        { error: "Session host mismatch" },
-        { status: 401 }
-      );
-    }
-
-    // Get server info (ログイン開始時に保存した serverId を使う)
-    const server = session.serverId
-      ? await prisma.server.findUnique({
-          where: { id: session.serverId },
-          select: { id: true, appSecret: true },
-        })
-      : null;
-
-    if (!server || !server.appSecret) {
-      return NextResponse.json(
-        { error: "Server not found" },
-        { status: 404 }
-      );
-    }
-
-    // Get user key from Misskey
-    const userKeyRes = await fetch(`https://${host}/api/auth/session/userkey`, {
+    // Misskey はトークンを一度しか返さないので、必ずこちらのサーバーから確かめる
+    const checkRes = await fetch(`https://${host}/api/miauth/${sessionId}/check`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        appSecret: server.appSecret,
-        token,
-      }),
+      headers: { "Content-Type": "application/json", "User-Agent": "Yamix (MiAuth)" },
+      body: "{}",
       // SECURITY: タイムアウトとリダイレクト禁止（SSRF 拡大とリソース占有を防ぐ）
       signal: AbortSignal.timeout(5000),
       redirect: "error",
     });
-
-    if (!userKeyRes.ok) {
-      const errorText = await userKeyRes.text();
-      logger.error("Failed to get userkey:", { detail: errorText });
-      return NextResponse.json(
-        { error: "Failed to authenticate with Misskey" },
-        { status: 401 }
-      );
+    if (!checkRes.ok) {
+      logger.error("MiAuth check failed", { host, status: checkRes.status });
+      return fail("failed");
     }
+    // 受け取ったアクセストークンは使わないので、保存しない
+    const check: MiAuthCheck = await checkRes.json();
+    if (!check.ok || !check.user) return fail("denied");
 
-    const { accessToken, user: misskeyUser }: { accessToken: string; user: MisskeyUser } =
-      await userKeyRes.json();
-
-    // Create access token hash (Misskey's way)
-    const hashedToken = createHash("sha256")
-      .update(accessToken + server.appSecret, "utf-8")
-      .digest("hex");
+    const username = check.user.username;
+    if (typeof username !== "string" || !/^\w{1,64}$/.test(username)) return fail("user");
+    const misskeyUser: MisskeyUser = {
+      username,
+      name: typeof check.user.name === "string" ? check.user.name : undefined,
+      avatarUrl: typeof check.user.avatarUrl === "string" ? check.user.avatarUrl : undefined,
+    };
 
     // Create user handle
     const handle = `@${misskeyUser.username}@${host}`;
     const now = new Date();
+    const { initialBalance } = await getEconomyConfig();
 
     const result = await prisma.$transaction(async (tx) => {
+      const server = await tx.server.upsert({
+        where: { instances: host },
+        update: { instanceType },
+        create: { instances: host, instanceType },
+        select: { id: true },
+      });
+
       const user = await tx.user.upsert({
         where: { handle },
-        update: {
-          token: hashedToken,
-          updatedAt: now,
-        },
+        update: { updatedAt: now },
         create: {
           handle,
           account: misskeyUser.username,
           hostName: host,
-          token: hashedToken,
           serverId: server.id,
         },
         include: { wallet: true },
@@ -158,7 +131,7 @@ export async function POST(req: NextRequest) {
         wallet = await tx.wallet.create({
           data: {
             address: generateAddress(),
-            balance: TOKEN_ECONOMY.INITIAL_BALANCE,
+            balance: initialBalance,
             walletType: "HUMAN",
             userId: user.id,
           },
@@ -167,12 +140,10 @@ export async function POST(req: NextRequest) {
 
       return { user, wallet };
     });
+    void countEvent("login");
 
     const userId = result.user.id;
     const walletId = result.wallet.id;
-
-    // Clean up session
-    await RedisService.delete(`login/misskey/${token}`);
 
     // Create JWT with walletId included
     const jwt = await createJWT({
@@ -182,20 +153,12 @@ export async function POST(req: NextRequest) {
       hostName: host,
     });
 
-    // Return success with Set-Cookie header
-    const response = NextResponse.json({
-      success: true,
-      handle,
-      walletId,
-      displayName: misskeyUser.name || misskeyUser.username,
-      avatarUrl: misskeyUser.avatarUrl,
-    });
-
-    response.headers.set("Set-Cookie", createTokenCookie(jwt));
-
+    const response = NextResponse.redirect(`${WEB_URL}/main`, 303);
+    response.headers.append("Set-Cookie", createTokenCookie(jwt));
+    response.headers.append("Set-Cookie", clearMiAuthCookie());
     return response;
   } catch (error) {
     logger.error("Callback error:", {}, error);
-    return ErrorResponses.internalError();
+    return fail("failed");
   }
 }

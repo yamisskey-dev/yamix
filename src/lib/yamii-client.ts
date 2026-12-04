@@ -94,24 +94,28 @@ export class YamiiClient {
     throw lastError;
   }
 
+  /**
+   * 他人のセッションへの回答（@yamii での回答）に使う。
+   * 回答者本人の情報（設定文、プロンプト、会話の要約、名前）は型として受け取らず、送らない。
+   * 本人の部屋での応答は sendCounselingMessageStream を使う。
+   */
   async sendCounselingMessage(
     message: string,
     userId: string,
     options?: {
-      userName?: string;
       sessionId?: string;
       conversationHistory?: ConversationMessage[];
     }
   ): Promise<CounselingResponse> {
-    const body: CounselingRequest = {
+    const body: CounselingRequest & { use_custom_prompt: false } = {
       message,
       user_id: userId,
-      user_name: options?.userName,
       session_id: options?.sessionId,
       conversation_history: options?.conversationHistory,
+      use_custom_prompt: false,
     };
 
-    // LLM 生成を含み非冪等（ユーザー状態が更新される）ためリトライしない
+    // LLM 生成を含み、再試行すると費用が二重にかかるためリトライしない
     return this.request<CounselingResponse>(
       "/v1/counseling",
       {
@@ -130,16 +134,27 @@ export class YamiiClient {
       sessionId?: string;
       conversationHistory?: ConversationMessage[];
       contextSummary?: string;
+      useCustomPrompt?: boolean;
+      /** 利用者が書いた設定文（うちの子）。渡すと yamii に保存済みのものより優先される */
+      customPrompt?: string;
+      /** 運営が書いたプロンプトの設定文 */
+      persona?: string;
+      /** 今日最後の返事（問いかけで終わらせず区切らせる） */
+      closingTurn?: boolean;
     }
   ): Promise<Response> {
-    // context_summary は yamii 側で追加済みだが生成型が未更新のため交差型で補う
-    const body: CounselingRequest & { context_summary?: string } = {
+    // context_summary / use_custom_prompt / persona は yamii 側で追加済みだが生成型が未更新のため交差型で補う
+    const body: CounselingRequest & { context_summary?: string; use_custom_prompt?: boolean; custom_prompt?: string; persona?: string; closing_turn?: boolean } = {
       message,
       user_id: userId,
       user_name: options?.userName,
       session_id: options?.sessionId,
       conversation_history: options?.conversationHistory,
       context_summary: options?.contextSummary,
+      use_custom_prompt: options?.useCustomPrompt,
+      custom_prompt: options?.customPrompt,
+      persona: options?.persona,
+      closing_turn: options?.closingTurn,
     };
 
     const headers: Record<string, string> = {
@@ -173,6 +188,22 @@ export class YamiiClient {
     return response;
   }
 
+  /**
+   * 危機検出だけを行う（応答は生成しない）
+   * 失敗時は例外を投げる。呼び出し側でキーワードのフォールバックに倒すこと。
+   */
+  async detectCrisis(message: string, recentUserMessages: string[] = []): Promise<boolean> {
+    const result = await this.request<{ is_crisis: boolean }>(
+      "/v1/counseling/detect-crisis",
+      {
+        method: "POST",
+        body: JSON.stringify({ message, recent_user_messages: recentUserMessages }),
+      },
+      { retryable: true }
+    );
+    return result.is_crisis;
+  }
+
   async generateTitle(message: string): Promise<string> {
     try {
       // 要約はステートレスなので POST でもリトライ可能
@@ -191,6 +222,16 @@ export class YamiiClient {
       const title = firstSentence?.[0] || message;
       return title.slice(0, 50) + (title.length > 50 ? "..." : "");
     }
+  }
+
+  /** 今日のまとめを作る。危機と判定された発話は除いて渡すこと */
+  async summarizeDay(messages: ConversationMessage[], persona?: string): Promise<string> {
+    const result = await this.request<{ summary: string }>(
+      "/v1/summarize-day",
+      { method: "POST", body: JSON.stringify({ messages, persona }) },
+      { timeoutMs: COUNSELING_TIMEOUT_MS, retryable: false }
+    );
+    return result.summary;
   }
 
   async summarizeContext(
@@ -221,6 +262,7 @@ export class YamiiClient {
     phase: string;
     total_interactions: number;
     trust_score: number;
+    explicit_profile?: string | null;
   }> {
     return this.request(`/v1/users/${encodeURIComponent(userId)}`);
   }

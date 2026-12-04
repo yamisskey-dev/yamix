@@ -31,7 +31,7 @@ model User {
   handle    String   @unique // @username@instance.tld
   account   String   // username only
   hostName  String   // instance hostname
-  token     String   // Encrypted access token
+  token     String?  // 以前の認証方式の名残（MiAuth ではトークンを保存しない）
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -50,6 +50,9 @@ model User {
   notifications Notification[]  // 通知
   bookmarks     Bookmark[]      // ブックマーク
   directedTargets ChatSessionTarget[] @relation("DirectedTargets") // 指名相談の対象
+  activeWeeks   UserActiveWeek[] // 週単位の利用の有無
+  sharedListeners SharedListener[] // 共有した聞き手
+  sharedListenerReports SharedListenerReport[] // 聞き手への通報
 
   @@map("users")
 }
@@ -64,6 +67,8 @@ model Profile {
   displayName          String?
   avatarUrl            String?
   allowDirectedConsult Boolean  @default(false) // 指名相談を受け付けるか（デフォルト: 拒否）
+  listenerId           String?  // 既定の聞き手（相談で指定しないときに使う）。運営の聞き手か、自作の聞き手の id
+  customListener       String?  @db.Text // 自作の聞き手の一覧（利用者ごとの鍵で暗号化した JSON）。null は yamii から未移行
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
@@ -312,6 +317,7 @@ model ChatSession {
   crisisCount              Int         @default(0)        // 危機検出回数（5回で自動非公開化）
   contextSummary           String?                        // 会話メモリ: 過去メッセージのローリング要約（サーバーサイド暗号化）
   summarizedCount          Int         @default(0)        // 要約に取り込み済みのメッセージ数
+  listenerId               String?                        // この相談で話す AI（聞き手）の id。運営の聞き手か、自作の聞き手。NULL は既定の聞き手
   createdAt                DateTime    @default(now())
   updatedAt                DateTime    @updatedAt
 
@@ -355,6 +361,7 @@ model ChatMessage {
   sessionId   String
   role        MessageRole @default(USER)
   content     String      @db.Text
+  kind        MessageKind @default(NORMAL) // 通常・まとめ・区切り・免除中の応答
   isCrisis    Boolean     @default(false) // 危機検出フラグ
   isHidden    Boolean     @default(false) // モデレーションにより非表示
   responderId String?     // 人間が回答した場合の回答者ID
@@ -423,4 +430,73 @@ model Bookmark {
 enum MessageRole {
   USER
   ASSISTANT
+}
+
+enum MessageKind {
+  NORMAL  // 通常のやりとり
+  SUMMARY // 今日のまとめ
+  DIVIDER // 話題の区切り
+  EXEMPT  // げんきが切れた状態で、危機の免除として保存・応答したもの
+}
+
+// ============================================
+// 計測（会話の中身は持たない）
+// ============================================
+
+// 個人に紐づかない日次の合計
+model DailyCounter {
+  day   DateTime @db.Date
+  key   String
+  count Int      @default(0)
+
+  @@id([day, key])
+  @@map("daily_counters")
+}
+
+// 利用者ごとに「その週に使ったか」だけを持つ（日付の精度では持たない）
+model UserActiveWeek {
+  userId String
+  week   String // 例: 2026-W49
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, week])
+  @@map("user_active_weeks")
+}
+
+// ============================================
+// SharedListener - みんなの聞き手（自作の聞き手の共有）
+// 公開した時点の写し。公開情報なので暗号化しない
+// ============================================
+model SharedListener {
+  id          String   @id @default(cuid())
+  authorId    String
+  name        String
+  description String   @default("")
+  content     String   @db.Text // カスタムプロンプト（自由記述）
+  avatar      String?  @db.Text // アイコン（作者がアップロードした画像の data URL）
+  importCount Int      @default(0)
+  isHidden    Boolean  @default(false) // 通報が一定数に達したら一覧から外す
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  author  User                   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  reports SharedListenerReport[]
+
+  @@index([isHidden, importCount])
+  @@index([authorId])
+  @@map("shared_listeners")
+}
+
+model SharedListenerReport {
+  id         String   @id @default(cuid())
+  listenerId String
+  reporterId String
+  createdAt  DateTime @default(now())
+
+  listener SharedListener @relation(fields: [listenerId], references: [id], onDelete: Cascade)
+  reporter User           @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@unique([listenerId, reporterId])
+  @@map("shared_listener_reports")
 }

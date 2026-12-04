@@ -129,4 +129,66 @@ describe("YamiiClient", () => {
       ).rejects.toThrow();
     });
   });
+
+  describe("Phase 0", () => {
+    it("detectCrisis は応答を生成しない検出専用の口を呼ぶ", async () => {
+      const fetchMock = vi.fn().mockResolvedValue(okJson({ is_crisis: true }));
+      vi.stubGlobal("fetch", fetchMock);
+
+      const client = new YamiiClient("http://yamii.test", "key", { retryDelaysMs: [] });
+      const result = await client.detectCrisis("うん", ["もう死にたい"]);
+
+      expect(result).toBe(true);
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(url).toBe("http://yamii.test/v1/counseling/detect-crisis");
+      expect(JSON.parse(init.body)).toEqual({
+        message: "うん",
+        recent_user_messages: ["もう死にたい"],
+      });
+    });
+
+    it("useCustomPrompt: false を use_custom_prompt として渡す", async () => {
+      const fetchMock = vi.fn().mockResolvedValue(okJson({}));
+      vi.stubGlobal("fetch", fetchMock);
+
+      const client = new YamiiClient("http://yamii.test", "key", { retryDelaysMs: [] });
+      await client.sendCounselingMessageStream("こんにちは", "u1", { useCustomPrompt: false });
+
+      for (const [, init] of fetchMock.mock.calls) {
+        expect(JSON.parse(init.body).use_custom_prompt).toBe(false);
+      }
+    });
+
+    // 原則 5: 他人のセッションへの回答には、回答者本人の情報を載せない（#12 5 章の 2）
+    it("他人のセッションへの回答は、本人の設定を載せられない形で送る", async () => {
+      const fetchMock = vi.fn().mockImplementation(async () => okJson({}));
+      vi.stubGlobal("fetch", fetchMock);
+
+      const client = new YamiiClient("http://yamii.test", "key", { retryDelaysMs: [] });
+      await client.sendCounselingMessage("こんにちは", "u1", {
+        sessionId: "s1",
+        conversationHistory: [{ role: "user", content: "前の発言" }],
+      });
+      // 本人の情報は、型として渡せない
+      // @ts-expect-error 本人の設定文
+      await client.sendCounselingMessage("こんにちは", "u1", { customPrompt: "名前: ミケ" });
+      // @ts-expect-error プロンプトの設定文
+      await client.sendCounselingMessage("こんにちは", "u1", { persona: "こはる" });
+      // @ts-expect-error 会話の要約
+      await client.sendCounselingMessage("こんにちは", "u1", { contextSummary: "前に話したこと" });
+      // @ts-expect-error 設定を使う指定
+      await client.sendCounselingMessage("こんにちは", "u1", { useCustomPrompt: true });
+
+      const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+      expect(Object.keys(body).sort()).toEqual(
+        ["conversation_history", "message", "session_id", "use_custom_prompt", "user_id"].sort()
+      );
+      expect(body.use_custom_prompt).toBe(false);
+      // 型を無視して渡しても、送る内容には入らない
+      for (const [, init] of fetchMock.mock.calls) {
+        expect(init.body).not.toMatch(/ミケ|こはる|前に話したこと/);
+        expect(JSON.parse(init.body).use_custom_prompt).toBe(false);
+      }
+    });
+  });
 });

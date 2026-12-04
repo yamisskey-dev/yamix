@@ -4,18 +4,16 @@
  *
  * next-pwa 5.6 から移行。runtimeCaching は旧 next.config.ts の設定を踏襲:
  * - アプリページ: Cache-first（オフライン即時表示）
- * - API: Network-first（5秒でキャッシュにフォールバック）
- * - メッセージ送信: Background Sync キュー
+ * - API: 許可した GET だけ Network-first（5秒でキャッシュにフォールバック）
+ * - メッセージの再送はアプリ側（src/lib/message-queue.ts）だけが行う
  * - 外部フォント: Cache-first
  */
 
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
 import {
-  BackgroundSyncPlugin,
   CacheFirst,
   ExpirationPlugin,
   NetworkFirst,
-  NetworkOnly,
   Serwist,
 } from "serwist";
 
@@ -26,6 +24,10 @@ declare global {
 }
 
 declare const self: ServiceWorkerGlobalScope;
+
+// キャッシュしてよい API（許可リスト）。オフラインで自分の相談を読み返す用途だけ。
+// 残高・通知・他人の投稿・検索などは載せない。新しい API は既定でキャッシュされない。
+const CACHEABLE_API_PREFIXES = ["/api/chat/sessions"];
 
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
@@ -48,10 +50,10 @@ const serwist = new Serwist({
     },
     // API requests: Network-first with cache fallback
     {
-      matcher: ({ url, sameOrigin }) =>
+      matcher: ({ request, url, sameOrigin }) =>
         sameOrigin &&
-        url.pathname.startsWith("/api/") &&
-        !url.pathname.startsWith("/api/auth/"),
+        request.method === "GET" &&
+        CACHEABLE_API_PREFIXES.some((prefix) => url.pathname.startsWith(prefix)),
       handler: new NetworkFirst({
         cacheName: "api-cache",
         networkTimeoutSeconds: 5,
@@ -59,18 +61,6 @@ const serwist = new Serwist({
           new ExpirationPlugin({
             maxEntries: 100,
             maxAgeSeconds: 5 * 60, // 5 minutes
-          }),
-        ],
-      }),
-    },
-    // Message sending: Background sync for offline queue
-    {
-      matcher: /^https:\/\/.*\/api\/chat\/sessions\/.*\/messages$/,
-      method: "POST",
-      handler: new NetworkOnly({
-        plugins: [
-          new BackgroundSyncPlugin("message-queue", {
-            maxRetentionTime: 24 * 60, // Retry for max of 24 hours (in minutes)
           }),
         ],
       }),

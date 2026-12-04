@@ -10,10 +10,10 @@
  */
 export const TOKEN_ECONOMY = {
   // ベーシックインカム（BI）
-  DAILY_GRANT_AMOUNT: 10,        // 毎日のBI付与量
+  DAILY_GRANT_AMOUNT: 50,        // 毎日の付与量（＝上限＝初期残高。毎朝満タンに戻る。仮置き: 1 日 50 通）
 
   // 減衰（Demurrage）
-  DECAY_RATE_PERCENT: 20,        // 日次減衰率（%）- 均衡残高 = BI ÷ 減衰率 = 50
+  DECAY_RATE_PERCENT: 0,         // 日次減衰率（%）。付与量と上限が同じなので減衰は使わない
 
   // 相談コスト（相談者が支払う）
   PRIVATE_CONSULT_COST: 1,       // プライベート相談（AI専用、非公開）
@@ -31,7 +31,7 @@ export const TOKEN_ECONOMY = {
 
   // 残高制約
   INITIAL_BALANCE: 50,           // 新規ユーザーの初期残高（均衡残高と同じ）
-  MAX_BALANCE: 100,              // 残高の上限（均衡残高の2倍）
+  MAX_BALANCE: 50,               // 残高の上限（＝毎日の付与量）
 
   // リアクション（投げ銭）
   REACTION_MIN: 1,               // 最小リアクション
@@ -296,6 +296,8 @@ export interface UserBlock {
 // ============================================
 export type MessageRole = "USER" | "ASSISTANT";
 export type ConsultType = "PRIVATE" | "PUBLIC" | "DIRECTED";
+/** メッセージの種別（通常・今日のまとめ・区切り・げんき免除中の応答） */
+export type MessageKind = "NORMAL" | "SUMMARY" | "DIVIDER" | "EXEMPT";
 
 export interface ChatSession {
   id: string;
@@ -307,6 +309,7 @@ export interface ChatSession {
   category: string | null;        // Phase 2用: カテゴリ
   crisisCount?: number;           // 危機検出回数（3回で自動非公開化）
   targetCount?: number;           // 指名相談の対象ユーザー数
+  listenerId?: string | null;     // この相談で話す AI（プロンプト）の ID
   createdAt: Date;
   updatedAt: Date;
 }
@@ -317,6 +320,7 @@ export interface ChatMessage {
   role: MessageRole;
   content: string;
   isCrisis: boolean;
+  kind?: MessageKind;
   responderId?: string | null; // 人間回答者のID
   isAnonymous: boolean;        // 匿名回答
   gasAmount: number;           // 受け取った灯（ともしび）の合計
@@ -346,6 +350,8 @@ export interface ChatSessionWithMessages extends ChatSession {
     avatarUrl: string | null;
   } | null;
   messages: ChatMessage[];
+  /** 返した分より古いメッセージがまだあるか */
+  hasMoreMessages?: boolean;
   targets?: { userId: string; handle: string; displayName: string | null }[];
 }
 
@@ -453,4 +459,45 @@ export interface UserStats {
   week: PeriodStats;
   month: PeriodStats;
   trend: UsageTrend;
+}
+
+// ============================================
+// プロンプト
+// ============================================
+export interface ListenersResponse {
+  /** 既定のプロンプト（相談で指定しないときに使う。なければ null） */
+  defaultListenerId: string | null;
+  /** 自分で作ったプロンプト */
+  custom: import("@/lib/custom-listener").CustomListenerEntry[];
+}
+
+/** みんなのプロンプト（共有された自作のプロンプト） */
+export interface SharedListener {
+  id: string;
+  name: string;
+  description: string;
+  /** カスタムプロンプト（自由記述）の全文 */
+  prompt: string;
+  /** アイコン（作者がアップロードした画像の data URL。なければ null） */
+  avatar: string | null;
+  importCount: number;
+  /** 通報で一覧から外れている（作者本人にだけ見える） */
+  isHidden: boolean;
+  isMine: boolean;
+  authorHandle: string;
+  createdAt: string;
+}
+
+/** 今日のげんき（数字は画面に出さず、ゲージで見せる） */
+export interface GenkiStatus {
+  remaining: number;
+  max: number;
+  nextRefillAt: string;
+  /** 画像の書き出しを出してよいか（危機フラグ中は false） */
+  canExport?: boolean;
+}
+
+/** まとめ・区切りの API が返すメッセージ */
+export interface RoomMessageResponse {
+  message: { id: string; role: MessageRole; kind: MessageKind; content: string; createdAt: string };
 }

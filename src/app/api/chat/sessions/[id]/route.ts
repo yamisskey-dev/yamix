@@ -18,6 +18,10 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
 
   const { id } = await params;
 
+  // 最新から MAX_MESSAGES_PER_SESSION 件を返す。?before=<messageId> でそれより古い分を読む
+  const before = req.nextUrl.searchParams.get("before");
+  const pageSize = QUERY_LIMITS.MAX_MESSAGES_PER_SESSION;
+
   try {
     const session = await prisma.chatSession.findUnique({
       where: { id },
@@ -28,8 +32,10 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
           },
         },
         messages: {
-          orderBy: { createdAt: "asc" },
-          take: QUERY_LIMITS.MAX_MESSAGES_PER_SESSION,
+          orderBy: { createdAt: "desc" },
+          // 1 件多く取り、さらに古い分があるかを見る
+          take: pageSize + 1,
+          ...(before ? { cursor: { id: before }, skip: 1 } : {}),
           include: {
             responder: {
               include: {
@@ -77,16 +83,20 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       }
     }
 
+    const hasMoreMessages = session.messages.length > pageSize;
+    const pageMessages = session.messages.slice(0, pageSize).reverse();
+
     // Format response with user info (decrypt messages for client)
     return NextResponse.json({
       ...session,
+      hasMoreMessages,
       user: {
         id: session.user.id,
         handle: session.user.handle,
         displayName: session.user.profile?.displayName || null,
         avatarUrl: session.user.profile?.avatarUrl || null,
       },
-      messages: session.messages
+      messages: pageMessages
         .filter((m) => isOwner || !m.isHidden) // Hide moderated messages from non-owners
         .map((m) => ({
           ...m,

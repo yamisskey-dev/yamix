@@ -14,6 +14,8 @@ interface Props {
   unreadNotificationCount?: number;
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
+  /** 未ログインの画面で見せるとき。どこを押しても遷移せず、これを呼ぶ（ログインを促す） */
+  onGuestAction?: () => void;
 }
 
 // Misskey-style navigation item component - Enhanced with micro-interactions
@@ -73,8 +75,9 @@ function NavItem({
   );
 }
 
-export function Sidebar({ user, onClose, unreadNotificationCount = 0, isCollapsed = false, onToggleCollapse }: Props) {
-  const router = useRouter();
+export function Sidebar({ user, onClose, unreadNotificationCount = 0, isCollapsed = false, onToggleCollapse, onGuestAction }: Props) {
+  const nextRouter = useRouter();
+  const router = { push: (path: string) => (onGuestAction ? onGuestAction() : nextRouter.push(path)) };
   const pathname = usePathname();
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -91,7 +94,13 @@ export function Sidebar({ user, onClose, unreadNotificationCount = 0, isCollapse
       <div className={`sticky top-0 z-10 flex items-center ${isCollapsed ? "py-5 justify-center px-2" : "h-20 justify-between px-6"}`}>
         <Link
           href="/main/about"
-          onClick={onClose}
+          onClick={(e) => {
+            if (onGuestAction) {
+              e.preventDefault();
+              onGuestAction();
+            }
+            onClose?.();
+          }}
           className={`flex items-center transition-opacity duration-150 hover:opacity-80 ${!isCollapsed ? "ml-1" : ""}`}
         >
           <img
@@ -227,6 +236,32 @@ export function Sidebar({ user, onClose, unreadNotificationCount = 0, isCollapse
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
+                d="M15.182 15.182a4.5 4.5 0 0 1-6.364 0M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM9.75 9.75c0 .414-.168.75-.375.75S9 10.164 9 9.75 9.168 9 9.375 9s.375.336.375.75Zm-.375 0h.008v.015h-.008V9.75Zm5.625 0c0 .414-.168.75-.375.75s-.375-.336-.375-.75.168-.75.375-.75.375.336.375.75Zm-.375 0h.008v.015h-.008V9.75Z"
+              />
+            </svg>
+          }
+          label="プロンプト"
+          isActive={pathname === "/main/prompts"}
+          isCollapsed={isCollapsed}
+          onClick={() => {
+            router.push("/main/prompts");
+            onClose?.();
+          }}
+        />
+
+        <NavItem
+          icon={
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              className="w-full h-full"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={1.5}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
                 d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
               />
               <path
@@ -301,7 +336,7 @@ export function Sidebar({ user, onClose, unreadNotificationCount = 0, isCollapse
 
           {/* Chat Session List - Scrollable (includes bookmarks) */}
           <div className="flex-1 overflow-y-auto min-h-0 px-3">
-            <ChatSessionList onSessionSelect={onClose} searchQuery={searchQuery} />
+            {!onGuestAction && <ChatSessionList onSessionSelect={onClose} searchQuery={searchQuery} />}
           </div>
 
           {/* Bottom Section */}
@@ -337,6 +372,29 @@ export function Sidebar({ user, onClose, unreadNotificationCount = 0, isCollapse
                 <span>新しい相談</span>
               </button>
             </div>
+
+            {/* 未ログインでは、アカウントの位置にログインを置く */}
+            {onGuestAction && (
+              <button
+                onClick={onGuestAction}
+                className="
+                  group flex items-center w-full
+                  py-5 pl-[30px] pr-4
+                  text-left
+                  hover:bg-base-content/5
+                  transition-colors duration-150 ease-smooth
+                "
+              >
+                <div className="shrink-0 w-8 h-8 rounded-full bg-base-content/10 flex items-center justify-center text-base-content/60">
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-[18px] h-[18px]">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15M12 9l-3 3m0 0 3 3m-3-3h12.75" />
+                  </svg>
+                </div>
+                <span className="ml-2 text-sm text-base-content transition-colors duration-150 group-hover:text-primary">
+                  ログイン
+                </span>
+              </button>
+            )}
 
             {/* Account Section */}
             {user && (

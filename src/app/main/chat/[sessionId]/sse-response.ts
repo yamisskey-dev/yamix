@@ -83,6 +83,28 @@ export async function handleSSEResponse(
             scheduleUpdate();
           }
         },
+        onReplace(text) {
+          // 出力側のフィルタによる差し替え: 表示済みの本文を捨てて置き換える
+          if (rafId !== null) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+          }
+          contentBuffer = "";
+          if (!streamStarted) {
+            streamStarted = true;
+            callbacks.onStreamStart?.();
+            callbacks.setMessages((prev) => [...prev, {
+              id: streamingMsgId,
+              role: "assistant",
+              content: text,
+              timestamp: new Date(),
+            }]);
+          } else {
+            callbacks.setMessages((prev) =>
+              prev.map((m) => (m.id === streamingMsgId ? { ...m, content: text } : m))
+            );
+          }
+        },
         onDone(event) {
           // Cancel any pending RAF and flush remaining buffer
           if (rafId !== null) {

@@ -1,6 +1,8 @@
 "use client";
 
 import { lazy, Suspense, useEffect, useRef } from "react";
+import { GenkiGauge } from "@/components/GenkiGauge";
+import type { GenkiStatus } from "@/types";
 import type { SessionInfo } from "./chat-types";
 
 const LoadingSpinner = lazy(() =>
@@ -17,6 +19,13 @@ interface ChatInputProps {
   onToggleAnonymous: () => void;
   /** ローカルセッション同期中は送信不可 */
   syncPending: boolean;
+  /** 本人の AI 相談のとき: げんきのゲージと「まとめて」「区切り」を出す */
+  aiChat?: {
+    genki?: GenkiStatus;
+    onSummary: () => void;
+    onDivider: () => void;
+    busy: boolean;
+  };
 }
 
 /** チャット入力欄（自動リサイズ・匿名トグル・送信ボタン） */
@@ -29,6 +38,7 @@ export function ChatInput({
   isAnonymousResponse,
   onToggleAnonymous,
   syncPending,
+  aiChat,
 }: ChatInputProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -69,7 +79,30 @@ export function ChatInput({
           />
 
           <div className="flex items-center justify-between px-3 pb-3 pt-1 border-t border-base-300/30">
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 min-w-0">
+              {aiChat && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-xs btn-ghost shrink-0"
+                    onClick={aiChat.onSummary}
+                    disabled={isLoading || aiChat.busy}
+                    title="今日話したことを短くまとめてもらう（げんきは減りません）"
+                  >
+                    まとめて
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-xs btn-ghost shrink-0"
+                    onClick={aiChat.onDivider}
+                    disabled={isLoading || aiChat.busy}
+                    title="話題を分けたいときに、ここで区切る"
+                  >
+                    区切る
+                  </button>
+                  {aiChat.genki && <GenkiGauge genki={aiChat.genki} />}
+                </>
+              )}
               {sessionInfo && !sessionInfo.isOwner && (sessionInfo.consultType === "PUBLIC" || sessionInfo.consultType === "DIRECTED") && (
                 <button
                   type="button"
@@ -97,7 +130,7 @@ export function ChatInput({
               aria-label="送信"
             >
               {isLoading ? (
-                <Suspense fallback={<span className="loading loading-spinner loading-xs" />}>
+                <Suspense fallback={<LoadingSpinner size="xs" inline />}>
                   <LoadingSpinner size="xs" inline />
                 </Suspense>
               ) : (
@@ -108,7 +141,7 @@ export function ChatInput({
             </button>
           </div>
         </div>
-        <p className="text-xs text-center text-base-content/40 mt-2">
+        <p className="hidden xl:block text-xs text-center text-base-content/40 mt-2">
           Shift + Enter で改行
         </p>
       </div>

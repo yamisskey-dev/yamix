@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="うちの子">
+  <rect width="96" height="96" rx="48" fill="#E6E0F5"/>
+  <circle cx="48" cy="50" r="26" fill="#FFFFFF"/>
+  <path d="M24 44c2-16 12-24 24-24s22 8 24 24c-8-6-16-8-24-8s-16 2-24 8z" fill="#B9A7E6"/>
+  <circle cx="39" cy="52" r="3" fill="#5B4B8A"/>
+  <circle cx="57" cy="52" r="3" fill="#5B4B8A"/>
+  <path d="M42 62q6 4 12 0" stroke="#5B4B8A" stroke-width="2" fill="none" stroke-linecap="round"/>
+</svg>

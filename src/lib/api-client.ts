@@ -3,6 +3,7 @@
  * 型安全なAPI呼び出しの一元管理
  */
 
+import type { CustomListenerEntry } from "./custom-listener";
 import { ApiError, NetworkError, getHttpErrorMessage } from "./errors";
 import { logger } from "./logger";
 import type {
@@ -11,6 +12,10 @@ import type {
   ChatSessionsResponse,
   TimelineResponse,
   TimelineConsultation,
+  ListenersResponse,
+  SharedListener,
+  GenkiStatus,
+  RoomMessageResponse,
 } from "@/types";
 
 // ============================================
@@ -163,9 +168,10 @@ export const authApi = {
     return api.post("/api/auth/logout");
   },
 
-  async misskeyLogin(server: string): Promise<{ url: string }> {
-    return api.post("/api/auth/misskey-login", { host: server });
+  async deleteAccount(): Promise<void> {
+    return api.delete("/api/auth/me");
   },
+
 };
 
 /**
@@ -337,16 +343,6 @@ export const exploreApi = {
  * Yamii API
  */
 export const yamiiApi = {
-  async getUserProfile(): Promise<{ explicit_profile?: string }> {
-    return api.get("/api/yamii/user");
-  },
-
-  async updateUserProfile(data: {
-    explicit_profile: string;
-  }): Promise<void> {
-    return api.patch("/api/yamii/user", data);
-  },
-
   async deleteUserData(): Promise<void> {
     return api.delete("/api/yamii/user");
   },
@@ -380,3 +376,66 @@ export const versionApi = {
 // ============================================
 
 export { ApiError, NetworkError, getHttpErrorMessage };
+
+/**
+ * プロンプトAPI
+ */
+export const listenerApi = {
+  /** 自作のプロンプトの一覧と、既定のプロンプト */
+  async get(): Promise<ListenersResponse> {
+    return api.get<ListenersResponse>("/api/listeners");
+  },
+
+  /** 渡した項目だけ保存する（custom は一覧ごと置き換え） */
+  async save(data: { custom?: CustomListenerEntry[]; defaultListenerId?: string | null }): Promise<ListenersResponse> {
+    return api.patch<ListenersResponse>("/api/listeners", data);
+  },
+
+  /** みんなのプロンプト */
+  async getShared(): Promise<{ listeners: SharedListener[] }> {
+    return api.get("/api/listeners/shared");
+  },
+
+  /** 自作のプロンプトを共有する（いまの内容の写しを公開する） */
+  async share(listenerId: string, description: string): Promise<{ id: string }> {
+    return api.post("/api/listeners/shared", { listenerId, description });
+  },
+
+  async unshare(sharedId: string): Promise<void> {
+    return api.delete(`/api/listeners/shared/${sharedId}`);
+  },
+
+  /** みんなのプロンプトを、自分のプロンプトとして取り込む */
+  async importShared(sharedId: string): Promise<{ listener: CustomListenerEntry }> {
+    return api.post(`/api/listeners/shared/${sharedId}/import`);
+  },
+
+  async report(sharedId: string): Promise<void> {
+    return api.post(`/api/listeners/shared/${sharedId}/report`);
+  },
+};
+
+/**
+ * AI 相談の追加機能（今日のげんき、まとめ、区切り、覚えていること）
+ */
+export const aiChatApi = {
+  async getGenki(): Promise<GenkiStatus> {
+    return api.get<GenkiStatus>("/api/genki");
+  },
+
+  async summarize(sessionId: string): Promise<RoomMessageResponse> {
+    return api.post(`/api/chat/sessions/${sessionId}/summary`);
+  },
+
+  async addDivider(sessionId: string): Promise<RoomMessageResponse> {
+    return api.post(`/api/chat/sessions/${sessionId}/divider`);
+  },
+
+  async getMemory(sessionId: string): Promise<{ summary: string | null }> {
+    return api.get(`/api/chat/sessions/${sessionId}/memory`);
+  },
+
+  async deleteMemory(sessionId: string): Promise<void> {
+    return api.delete(`/api/chat/sessions/${sessionId}/memory`);
+  },
+};

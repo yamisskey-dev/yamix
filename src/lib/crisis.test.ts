@@ -18,6 +18,13 @@ describe("checkCrisisKeywords", () => {
     expect(checkCrisisKeywords("リストカットしてしまった")).toBe(true);
   });
 
+  it.each(["しにたい", "ODした", "odした", "首を吊る", "遺書を書いた", "リスカした"])(
+    "手段・行為・ひらがな表記を検出する: %s",
+    (message) => {
+      expect(checkCrisisKeywords(message)).toBe(true);
+    }
+  );
+
   it("returns false for safe messages", () => {
     expect(checkCrisisKeywords("今日はいい天気ですね")).toBe(false);
   });
