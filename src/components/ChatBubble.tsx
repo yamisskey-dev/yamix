@@ -138,18 +138,19 @@ export const ChatBubble = memo(function ChatBubble({
               </Link>
             )
           ) : (
-            // AI avatar - Yamii icon
+            // AI のアイコン: プロンプトを選んでいればそのアイコン、なければアプリのアイコン（手裏剣）
             <div className="w-8 h-8 rounded-full overflow-hidden ring-2 ring-primary/30 hover:ring-primary/50 transition-all duration-200 ease-smooth">
               {aiAvatar ? (
                 <ListenerAvatar src={aiAvatar.src} size={32} className="w-full h-full" />
               ) : (
+                // 手裏剣の先が丸い枠で切れないよう、少し内側に収める
                 <Image
-                  src="/yamii.svg"
-                  alt="Yamii"
+                  src="/yamix-logo.svg"
+                  alt="Yamix"
                   width={32}
                   height={32}
                   priority
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain p-[3px]"
                 />
               )}
             </div>
