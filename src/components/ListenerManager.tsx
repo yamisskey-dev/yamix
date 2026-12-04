@@ -1,7 +1,6 @@
 "use client";
 
 import { ListenerAvatar } from "@/components/ListenerAvatar";
-import { PetdexPicker } from "@/components/PetdexPicker";
 import { useRef, useState } from "react";
 import { ConfirmModal } from "@/components/Modal";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
@@ -16,8 +15,11 @@ import {
   CUSTOM_LISTENER_MAX_LENGTH,
   CUSTOM_LISTENER_NAME_MAX,
   type CustomListenerEntry,
+  isAvatarImage,
 } from "@/lib/custom-listener";
 
+// アイコンの一辺（px）。端末でこの大きさに縮めてから保存する
+const AVATAR_SIZE = 192;
 const UNNAMED = "名前のないプロンプト";
 
 /** 設定画面の「プロンプト」カード */
@@ -42,7 +44,30 @@ export function ListenerManager() {
   // 共有されるのは保存済みの内容なので、書きかけのあいだは共有させない
   const isDirty =
     !!draft && (!saved || saved.name !== draft.name || saved.prompt !== draft.prompt || saved.avatar !== draft.avatar);
-  const [isPickingAvatar, setIsPickingAvatar] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+
+  // 選んだ画像を端末で正方形に切り抜いて縮め、data URL にする（元の画像は送らない）
+  const handleAvatarFile = async (file: File | undefined) => {
+    if (!file || !draft) return;
+    try {
+      const bitmap = await createImageBitmap(file);
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = AVATAR_SIZE;
+      const side = Math.min(bitmap.width, bitmap.height);
+      canvas
+        .getContext("2d")!
+        .drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, AVATAR_SIZE, AVATAR_SIZE);
+      bitmap.close();
+      // WebP を書き出せないブラウザでは PNG になるので、そのときは JPEG にする
+      let avatar = canvas.toDataURL("image/webp", 0.8);
+      if (!avatar.startsWith("data:image/webp")) avatar = canvas.toDataURL("image/jpeg", 0.8);
+      if (!isAvatarImage(avatar)) throw new Error("avatar too large");
+      setDraft({ ...draft, avatar });
+    } catch (err) {
+      clientLogger.error("Failed to read avatar image:", err);
+      toast.error("この画像は読み込めませんでした");
+    }
+  };
 
   const toggle = (id: string, entry: CustomListenerEntry | null) => {
     setOpenId(openId === id ? null : id);
@@ -184,8 +209,18 @@ export function ListenerManager() {
             <div className="flex items-center gap-3 text-sm">
               <span className="w-12 shrink-0 text-base-content/70">アイコン</span>
               <ListenerAvatar src={draft.avatar ?? CUSTOM_LISTENER.avatar} size={40} className="w-10 h-10 rounded-lg shrink-0 bg-base-200" />
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setIsPickingAvatar(true)}>
-                Petdex から選ぶ
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  void handleAvatarFile(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => avatarInputRef.current?.click()}>
+                画像を選ぶ
               </button>
               {draft.avatar && (
                 <button
@@ -240,16 +275,6 @@ export function ListenerManager() {
         )}
 
       </div>
-
-      {isPickingAvatar && draft && (
-        <PetdexPicker
-          onPick={(pet) => {
-            setDraft({ ...draft, avatar: pet.sprite });
-            setIsPickingAvatar(false);
-          }}
-          onClose={() => setIsPickingAvatar(false)}
-        />
-      )}
 
       <ConfirmModal
         ref={deleteModalRef}

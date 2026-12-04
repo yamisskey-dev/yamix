@@ -478,7 +478,7 @@ export interface SharedListener {
   description: string;
   /** カスタムプロンプト（自由記述）の全文 */
   prompt: string;
-  /** アイコン（Petdex の画像の URL。なければ null） */
+  /** アイコン（作者がアップロードした画像の data URL。なければ null） */
   avatar: string | null;
   importCount: number;
   /** 通報で一覧から外れている（作者本人にだけ見える） */

@@ -3,7 +3,15 @@
  *
  * 1 個は「名前 + 自由記述のカスタムプロンプト」と、任意のアイコン。
  */
-import { isPetdexSprite } from "./petdex";
+
+/** アイコンの大きさの上限（data URL の文字数。端末で 192px に縮めてから送るので、ふつうは 1 万字前後） */
+export const AVATAR_MAX_LENGTH = 60000;
+const AVATAR_RE = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$/;
+
+/** アイコンとして受け付ける画像か（端末で縮めた画像を埋め込んだ data URL だけ。外部の URL は通さない） */
+export function isAvatarImage(value: unknown): value is string {
+  return typeof value === "string" && value.length <= AVATAR_MAX_LENGTH && AVATAR_RE.test(value);
+}
 
 /** 自作のプロンプト 1 体 */
 export interface CustomListenerEntry {
@@ -12,7 +20,7 @@ export interface CustomListenerEntry {
   name: string;
   /** 自由記述のカスタムプロンプト */
   prompt: string;
-  /** アイコン（Petdex の画像の URL。なければ共通のアイコン） */
+  /** アイコン（本人がアップロードした画像の data URL。なければ共通のアイコン） */
   avatar?: string;
 }
 
@@ -67,8 +75,8 @@ export function validateListeners(
     if (prompt.length > CUSTOM_LISTENER_MAX_LENGTH) {
       return { ok: false, error: `カスタムプロンプトは 1 個あたり ${CUSTOM_LISTENER_MAX_LENGTH} 字までです` };
     }
-    if (avatar !== undefined && !isPetdexSprite(avatar)) {
-      return { ok: false, error: "アイコンは Petdex の画像から選んでください" };
+    if (avatar !== undefined && !isAvatarImage(avatar)) {
+      return { ok: false, error: "アイコンの画像が正しくないか、大きすぎます" };
     }
     listeners.push({ id, name, prompt, ...(avatar ? { avatar } : {}) });
   }

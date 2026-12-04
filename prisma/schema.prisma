@@ -474,7 +474,7 @@ model SharedListener {
   name        String
   description String   @default("")
   content     String   @db.Text // カスタムプロンプト（自由記述）
-  avatar      String?  // アイコン（Petdex の画像の URL）
+  avatar      String?  @db.Text // アイコン（作者がアップロードした画像の data URL）
   importCount Int      @default(0)
   isHidden    Boolean  @default(false) // 通報が一定数に達したら一覧から外す
   createdAt   DateTime @default(now())

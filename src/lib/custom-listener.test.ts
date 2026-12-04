@@ -5,6 +5,7 @@ import {
   parseStoredListeners,
   serializeListeners,
   validateListeners,
+  AVATAR_MAX_LENGTH,
 } from "./custom-listener";
 
 const mike = { id: "c_1", name: "ミケ", prompt: "のんびりした関西弁で。\nアドバイスより、まず聞いてほしい。" };
@@ -52,10 +53,18 @@ describe("validateListeners", () => {
     expect(validateListeners("x").ok).toBe(false);
   });
 
-  it("アイコンは Petdex の画像の URL だけを通す", () => {
-    const avatar = "https://assets.petdex.dev/pets/doraemon-58b12a5012e0/sprite.webp";
+  it("アイコンは、埋め込みの画像（data URL）だけを通す", () => {
+    const avatar = "data:image/webp;base64,UklGRg==";
     expect(validateListeners([{ ...mike, avatar }])).toEqual({ ok: true, listeners: [{ ...mike, avatar }] });
+    expect(validateListeners([{ ...mike, avatar: "data:image/jpeg;base64,AAAA" }]).ok).toBe(true);
     expect(validateListeners([{ ...mike, avatar: "https://evil.example/a.png" }]).ok).toBe(false);
+    expect(validateListeners([{ ...mike, avatar: "data:image/svg+xml;base64,AAAA" }]).ok).toBe(false);
+    expect(validateListeners([{ ...mike, avatar: "data:text/html;base64,AAAA" }]).ok).toBe(false);
     expect(validateListeners([{ ...mike, avatar: "javascript:alert(1)" }]).ok).toBe(false);
+  });
+
+  it("大きすぎるアイコンは通さない", () => {
+    const avatar = `data:image/webp;base64,${"A".repeat(AVATAR_MAX_LENGTH)}`;
+    expect(validateListeners([{ ...mike, avatar }]).ok).toBe(false);
   });
 });
