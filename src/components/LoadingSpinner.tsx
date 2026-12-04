@@ -25,13 +25,10 @@ interface Props {
  */
 export function LoadingSpinner({ size = "md", text, className = "", inline = false }: Props) {
   const spinner = (
-    // 同梱の SVG をそのまま回すだけなので、next/image の最適化は通さない
-    <img
-      src="/yamix-logo.svg"
-      alt=""
+    <span
       role="status"
       aria-label="読み込み中"
-      className={`${sizeMap[size]} animate-spin`}
+      className={`yamix-spinner block ${sizeMap[size]} animate-spin`}
       style={{ animationDuration: "1.2s" }}
     />
   );

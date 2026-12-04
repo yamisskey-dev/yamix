@@ -952,3 +952,13 @@ body {
     scroll-padding-top: 2rem;
   }
 }
+
+/* ローディング表示（回転するアプリアイコン）。ボタンの中では、ボタンの文字色の一色にする */
+.yamix-spinner {
+  background: url("/yamix-logo.svg") center / contain no-repeat;
+}
+.btn .yamix-spinner {
+  background: currentColor;
+  -webkit-mask: url("/yamix-logo.svg") center / contain no-repeat;
+  mask: url("/yamix-logo.svg") center / contain no-repeat;
+}
