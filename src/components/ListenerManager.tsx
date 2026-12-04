@@ -1,7 +1,8 @@
 "use client";
 
+import { ListenerAvatar } from "@/components/ListenerAvatar";
+import { PetdexPicker } from "@/components/PetdexPicker";
 import { useRef, useState } from "react";
-import Image from "next/image";
 import { ConfirmModal } from "@/components/Modal";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { useToastActions } from "@/components/Toast";
@@ -39,7 +40,9 @@ export function ListenerManager() {
   const openPreset = PRESET_LISTENERS.find((l) => l.id === openId);
   const saved = draft ? custom.find((c) => c.id === draft.id) : undefined;
   // 共有されるのは保存済みの内容なので、書きかけのあいだは共有させない
-  const isDirty = !!draft && (!saved || saved.name !== draft.name || saved.prompt !== draft.prompt);
+  const isDirty =
+    !!draft && (!saved || saved.name !== draft.name || saved.prompt !== draft.prompt || saved.avatar !== draft.avatar);
+  const [isPickingAvatar, setIsPickingAvatar] = useState(false);
 
   const toggle = (id: string, entry: CustomListenerEntry | null) => {
     setOpenId(openId === id ? null : id);
@@ -95,7 +98,7 @@ export function ListenerManager() {
     }`;
   const tile = (id: string, avatar: string, name: string, line: string, entry: CustomListenerEntry | null) => (
     <button key={id} type="button" className={tileClass(id)} onClick={() => toggle(id, entry)} aria-expanded={openId === id}>
-      <Image src={avatar} alt="" width={256} height={256} className="w-full aspect-square rounded-lg object-cover shrink-0 bg-base-200" />
+      <ListenerAvatar src={avatar} className="w-full aspect-square rounded-lg shrink-0 bg-base-200" />
       <span className="flex items-center justify-center gap-1 w-full text-sm font-medium">
         <span className="truncate">{name}</span>
         {defaultId === id && <span className="badge badge-primary badge-xs shrink-0">既定</span>}
@@ -125,10 +128,6 @@ export function ListenerManager() {
         </h2>
         <p className="text-xs text-base-content/60">
           AI 相談で、AI の話し方や人柄を決める設定です。相談を始めるときに選べます。自分で作ったプロンプトは暗号化して保存され、応答のたびに AI に送られます。
-          性的な内容は扱えません。つらさが強いときは、設定に関係なく落ち着いた話し方に切り替わります。
-        </p>
-        <p className="text-xs text-base-content/60">
-          「既定」のプロンプトは、相談でプロンプトを選ばなかったときに使われます。既定なしにもできます。
         </p>
 
         {isLoading ? (
@@ -140,8 +139,8 @@ export function ListenerManager() {
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 items-stretch">
             {PRESET_LISTENERS.map((l) => tile(l.id, l.avatar, l.name, l.tagline, null))}
-            {custom.map((c) => tile(c.id, CUSTOM_LISTENER.avatar, c.name || UNNAMED, c.prompt, c))}
-            {draft && !saved && tile(draft.id, CUSTOM_LISTENER.avatar, draft.name || "新しいプロンプト", draft.prompt, draft)}
+            {custom.map((c) => tile(c.id, c.avatar ?? CUSTOM_LISTENER.avatar, c.name || UNNAMED, c.prompt, c))}
+            {draft && !saved && tile(draft.id, draft.avatar ?? CUSTOM_LISTENER.avatar, draft.name || "新しいプロンプト", draft.prompt, draft)}
             {custom.length < CUSTOM_LISTENER_MAX_COUNT && !(draft && !saved) && (
               <button
                 type="button"
@@ -182,6 +181,22 @@ export function ListenerManager() {
                 onChange={(e) => setDraft({ ...draft, name: e.target.value })}
               />
             </label>
+            <div className="flex items-center gap-3 text-sm">
+              <span className="w-12 shrink-0 text-base-content/70">アイコン</span>
+              <ListenerAvatar src={draft.avatar ?? CUSTOM_LISTENER.avatar} size={40} className="w-10 h-10 rounded-lg shrink-0 bg-base-200" />
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setIsPickingAvatar(true)}>
+                Petdex から選ぶ
+              </button>
+              {draft.avatar && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost text-base-content/60"
+                  onClick={() => setDraft({ id: draft.id, name: draft.name, prompt: draft.prompt })}
+                >
+                  外す
+                </button>
+              )}
+            </div>
             <textarea
               className="textarea w-full h-28 text-[13px]"
               aria-label="カスタムプロンプト"
@@ -225,6 +240,16 @@ export function ListenerManager() {
         )}
 
       </div>
+
+      {isPickingAvatar && draft && (
+        <PetdexPicker
+          onPick={(pet) => {
+            setDraft({ ...draft, avatar: pet.sprite });
+            setIsPickingAvatar(false);
+          }}
+          onClose={() => setIsPickingAvatar(false)}
+        />
+      )}
 
       <ConfirmModal
         ref={deleteModalRef}

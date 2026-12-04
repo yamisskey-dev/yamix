@@ -51,4 +51,11 @@ describe("validateListeners", () => {
     expect(validateListeners([{ ...mike, name: 1 }]).ok).toBe(false);
     expect(validateListeners("x").ok).toBe(false);
   });
+
+  it("アイコンは Petdex の画像の URL だけを通す", () => {
+    const avatar = "https://assets.petdex.dev/pets/doraemon-58b12a5012e0/sprite.webp";
+    expect(validateListeners([{ ...mike, avatar }])).toEqual({ ok: true, listeners: [{ ...mike, avatar }] });
+    expect(validateListeners([{ ...mike, avatar: "https://evil.example/a.png" }]).ok).toBe(false);
+    expect(validateListeners([{ ...mike, avatar: "javascript:alert(1)" }]).ok).toBe(false);
+  });
 });

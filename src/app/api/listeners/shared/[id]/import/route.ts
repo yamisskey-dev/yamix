@@ -16,7 +16,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   try {
     const shared = await prisma.sharedListener.findUnique({
       where: { id },
-      select: { name: true, content: true, isHidden: true, authorId: true },
+      select: { name: true, content: true, avatar: true, isHidden: true, authorId: true },
     });
     if (!shared || (shared.isHidden && shared.authorId !== payload.userId)) {
       return NextResponse.json({ error: "プロンプトが見つかりません" }, { status: 404 });
@@ -27,7 +27,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return NextResponse.json({ error: `プロンプトは ${CUSTOM_LISTENER_MAX_COUNT} 個までです` }, { status: 400 });
     }
 
-    const entry = { id: `c_${randomUUID()}`, name: shared.name, prompt: shared.content };
+    const entry = {
+      id: `c_${randomUUID()}`,
+      name: shared.name,
+      prompt: shared.content,
+      ...(shared.avatar ? { avatar: shared.avatar } : {}),
+    };
     const result = validateListeners([...custom, entry]);
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
 

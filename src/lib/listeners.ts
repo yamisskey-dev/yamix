@@ -105,12 +105,19 @@ export function isListenerId(id: unknown): id is string {
 /** 表示用: 運営のプロンプトか、自作のプロンプト（名前だけ本人のもの）を返す */
 export function displayListener(
   id: string | null | undefined,
-  customs: Pick<CustomListenerEntry, "id" | "name">[]
+  customs: Pick<CustomListenerEntry, "id" | "name" | "avatar">[]
 ): Listener | undefined {
   const preset = getListener(id);
   if (preset) return preset;
   const custom = customs.find((c) => c.id === id);
-  return custom ? { ...CUSTOM_LISTENER, id: custom.id, name: custom.name || CUSTOM_LISTENER.name } : undefined;
+  return custom
+    ? {
+        ...CUSTOM_LISTENER,
+        id: custom.id,
+        name: custom.name || CUSTOM_LISTENER.name,
+        avatar: custom.avatar ?? CUSTOM_LISTENER.avatar,
+      }
+    : undefined;
 }
 
 /**

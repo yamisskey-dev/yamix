@@ -3,6 +3,7 @@
  * 型安全なAPI呼び出しの一元管理
  */
 
+import type { PetdexSearchResult } from "./petdex";
 import type { CustomListenerEntry } from "./custom-listener";
 import { ApiError, NetworkError, getHttpErrorMessage } from "./errors";
 import { logger } from "./logger";
@@ -415,6 +416,15 @@ export const listenerApi = {
 
   async report(sharedId: string): Promise<void> {
     return api.post(`/api/listeners/shared/${sharedId}/report`);
+  },
+};
+
+/**
+ * Petdex（プロンプトのアイコンに使う画像）の検索
+ */
+export const petdexApi = {
+  async search(q: string, cursor = 0): Promise<PetdexSearchResult> {
+    return api.get(`/api/petdex/search?q=${encodeURIComponent(q)}&cursor=${cursor}`);
   },
 };
 

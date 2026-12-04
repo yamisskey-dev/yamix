@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
       orderBy: [{ importCount: "desc" }, { createdAt: "desc" }],
       take: PAGE_SIZE,
       select: {
-        id: true, name: true, description: true, content: true, importCount: true,
+        id: true, name: true, description: true, content: true, avatar: true, importCount: true,
         isHidden: true, authorId: true, createdAt: true,
         author: { select: { handle: true } },
       },
@@ -32,6 +32,7 @@ export async function GET(req: NextRequest) {
         name: r.name,
         description: r.description,
         prompt: r.content,
+        avatar: r.avatar,
         importCount: r.importCount,
         isHidden: r.isHidden,
         isMine: r.authorId === payload.userId,
@@ -73,6 +74,7 @@ export async function POST(req: NextRequest) {
         name: entry.name.trim(),
         description,
         content: entry.prompt,
+        avatar: entry.avatar ?? null,
       },
       select: { id: true },
     });

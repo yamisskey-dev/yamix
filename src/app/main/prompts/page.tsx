@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import useSWR, { useSWRConfig } from "swr";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
@@ -9,13 +8,14 @@ import { useToastActions } from "@/components/Toast";
 import { LISTENERS_KEY } from "@/hooks/useListeners";
 import { listenerApi } from "@/lib/api-client";
 import { clientLogger } from "@/lib/client-logger";
+import { ListenerAvatar } from "@/components/ListenerAvatar";
 import { ListenerManager } from "@/components/ListenerManager";
 import { CUSTOM_LISTENER } from "@/lib/listeners";
 import { PICKED_LISTENER_KEY } from "@/lib/picked-listener";
 
 const CARD_CLASS =
   "group flex flex-col items-stretch h-full rounded-xl overflow-hidden text-left bg-base-200 hover:bg-base-300 transition-colors";
-const CARD_IMAGE_CLASS = "w-full aspect-[3/4] object-cover bg-base-300 group-hover:brightness-110 transition";
+const CARD_IMAGE_CLASS = "w-full aspect-[3/4] bg-base-300 group-hover:brightness-110 transition";
 
 export default function DiscoverPage() {
   const router = useRouter();
@@ -113,7 +113,7 @@ export default function DiscoverPage() {
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 items-stretch">
               {shared.map((listener) => (
                 <button key={listener.id} type="button" className={CARD_CLASS} onClick={() => setOpenId(listener.id)}>
-                  <Image src={CUSTOM_LISTENER.avatar} alt="" width={384} height={512} className={CARD_IMAGE_CLASS} />
+                  <ListenerAvatar src={listener.avatar ?? CUSTOM_LISTENER.avatar} size={384} className={CARD_IMAGE_CLASS} />
                   <span className="flex flex-col gap-1 p-3 flex-1">
                     <span className="text-sm font-bold truncate">{listener.name}</span>
                     <span className="text-xs text-base-content/60 line-clamp-2 break-all">{listener.description}</span>

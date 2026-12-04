@@ -1,8 +1,9 @@
 /**
  * 自作のプロンプト（AI に渡すカスタムプロンプトを、複数体ぶん持つ）
  *
- * 1 体は「名前 + 自由記述のカスタムプロンプト」。
+ * 1 個は「名前 + 自由記述のカスタムプロンプト」と、任意のアイコン。
  */
+import { isPetdexSprite } from "./petdex";
 
 /** 自作のプロンプト 1 体 */
 export interface CustomListenerEntry {
@@ -11,6 +12,8 @@ export interface CustomListenerEntry {
   name: string;
   /** 自由記述のカスタムプロンプト */
   prompt: string;
+  /** アイコン（Petdex の画像の URL。なければ共通のアイコン） */
+  avatar?: string;
 }
 
 /** カスタムプロンプトの上限（src/lib/validation.ts の以前の上限と同じ） */
@@ -50,7 +53,7 @@ export function validateListeners(
   const listeners: CustomListenerEntry[] = [];
   for (const raw of input) {
     if (!raw || typeof raw !== "object") return { ok: false, error: "プロンプトの形式が正しくありません" };
-    const { id, name, prompt } = raw as Record<string, unknown>;
+    const { id, name, prompt, avatar } = raw as Record<string, unknown>;
     if (typeof id !== "string" || !ID_PATTERN.test(id)) {
       return { ok: false, error: "プロンプトの ID が正しくありません" };
     }
@@ -64,7 +67,10 @@ export function validateListeners(
     if (prompt.length > CUSTOM_LISTENER_MAX_LENGTH) {
       return { ok: false, error: `カスタムプロンプトは 1 個あたり ${CUSTOM_LISTENER_MAX_LENGTH} 字までです` };
     }
-    listeners.push({ id, name, prompt });
+    if (avatar !== undefined && !isPetdexSprite(avatar)) {
+      return { ok: false, error: "アイコンは Petdex の画像から選んでください" };
+    }
+    listeners.push({ id, name, prompt, ...(avatar ? { avatar } : {}) });
   }
   return { ok: true, listeners };
 }

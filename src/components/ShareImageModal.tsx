@@ -1,5 +1,6 @@
 "use client";
 
+import { isPetdexSprite, PETDEX_FRAME } from "@/lib/petdex";
 import { useEffect, useRef, useState } from "react";
 import type { Listener } from "@/lib/listeners";
 import { wrapText, shareUrl } from "@/lib/share-image";
@@ -41,7 +42,14 @@ export function ShareImageModal({ listener, quote, ownText, onClose }: Props) {
       ctx.fillStyle = c.bg;
       ctx.fillRect(0, 0, SIZE, SIZE);
 
-      if (avatar) ctx.drawImage(avatar, 60, 60, 120, 120);
+      if (avatar) {
+        if (isPetdexSprite(listener.avatar)) {
+          // コマを並べた 1 枚なので、左上の 1 コマだけを描く
+          ctx.drawImage(avatar, 0, 0, PETDEX_FRAME.width, PETDEX_FRAME.height, 60, 60, 111, 120);
+        } else {
+          ctx.drawImage(avatar, 60, 60, 120, 120);
+        }
+      }
       ctx.fillStyle = c.text;
       ctx.font = "bold 40px sans-serif";
       ctx.textBaseline = "middle";
@@ -81,6 +89,8 @@ export function ShareImageModal({ listener, quote, ownText, onClose }: Props) {
     const avatar = new Image();
     avatar.onload = () => draw(avatar);
     avatar.onerror = () => draw();
+    // 別の配信元の画像を描いても、画像として保存できるようにする
+    avatar.crossOrigin = "anonymous";
     avatar.src = listener.avatar;
     return () => {
       cancelled = true;

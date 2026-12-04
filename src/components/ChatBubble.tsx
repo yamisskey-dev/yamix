@@ -1,5 +1,6 @@
 "use client";
 
+import { ListenerAvatar } from "@/components/ListenerAvatar";
 import { CrisisResources } from "@/components/CrisisResources";
 import { memo } from "react";
 import Image from "next/image";
@@ -139,14 +140,18 @@ export const ChatBubble = memo(function ChatBubble({
           ) : (
             // AI avatar - Yamii icon
             <div className="w-8 h-8 rounded-full overflow-hidden ring-2 ring-primary/30 hover:ring-primary/50 transition-all duration-200 ease-smooth">
-              <Image
-                src={aiAvatar?.src ?? "/yamii.svg"}
-                alt={aiAvatar?.name ?? "Yamii"}
-                width={32}
-                height={32}
-                priority
-                className="w-full h-full object-cover"
-              />
+              {aiAvatar ? (
+                <ListenerAvatar src={aiAvatar.src} size={32} className="w-full h-full" />
+              ) : (
+                <Image
+                  src="/yamii.svg"
+                  alt="Yamii"
+                  width={32}
+                  height={32}
+                  priority
+                  className="w-full h-full object-cover"
+                />
+              )}
             </div>
           )}
         </div>

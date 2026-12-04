@@ -1,7 +1,7 @@
 "use client";
 
+import { ListenerAvatar } from "@/components/ListenerAvatar";
 import { lazy, Suspense } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import type { Listener } from "@/lib/listeners";
 import { encodeHandle } from "@/lib/encode-handle";
@@ -47,13 +47,7 @@ export function ChatHeader({ sessionId, sessionInfo, onDeleteClick, listener, on
                 <p className="flex items-center gap-1 text-[11px] leading-tight text-base-content/50">
                   {listener && (
                     <>
-                      <Image
-                        src={listener.avatar}
-                        alt=""
-                        width={16}
-                        height={16}
-                        className="w-4 h-4 rounded-full shrink-0 bg-base-300"
-                      />
+                      <ListenerAvatar src={listener.avatar} size={16} className="w-4 h-4 rounded-full shrink-0 bg-base-300" />
                       <span className="shrink-0 max-w-[8rem] truncate">{listener.name}</span>
                     </>
                   )}
