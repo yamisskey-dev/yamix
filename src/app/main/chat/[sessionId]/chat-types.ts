@@ -29,7 +29,7 @@ export interface SessionInfo {
   responseCount: number;
   crisisCount?: number;
   targets?: { userId: string; handle: string; displayName: string | null }[];
-  /** 聞き手の部屋なら聞き手の ID */
+  /** この相談で話す AI（聞き手）の ID。なければ既定の聞き手 */
   listenerId?: string | null;
 }
 

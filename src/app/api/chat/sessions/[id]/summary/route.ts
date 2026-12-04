@@ -9,7 +9,7 @@ import { startOfEconomyDay } from "@/lib/economy";
 import { isLlmAvailable, LLM_UNAVAILABLE_BODY } from "@/lib/llm-budget";
 import { getListener } from "@/lib/listeners";
 import { isCrisisFlagActive } from "@/lib/crisis-flag";
-import { DAILY_SUMMARY_LIMIT, findOwnRoom } from "@/lib/room";
+import { DAILY_SUMMARY_LIMIT, findOwnAiSession } from "@/lib/room";
 import { sanitizeAssistantText } from "@/lib/output-filter";
 import type { ConversationMessage } from "@/types";
 
@@ -26,9 +26,9 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
   const { id } = await params;
 
   try {
-    const room = await findOwnRoom(id, payload.userId);
+    const room = await findOwnAiSession(id, payload.userId);
     if (!room) {
-      return NextResponse.json({ error: "Room not found" }, { status: 404 });
+      return NextResponse.json({ error: "Session not found" }, { status: 404 });
     }
 
     const today = startOfEconomyDay();
@@ -59,7 +59,8 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
     // 危機フラグ中は聞き手の口調を載せない
     const crisisFlag = await isCrisisFlagActive(payload.userId);
-    const persona = crisisFlag ? undefined : getListener(room.listenerId)?.persona || undefined;
+    const profile = await prisma.profile.findUnique({ where: { userId: payload.userId }, select: { listenerId: true } });
+    const persona = crisisFlag ? undefined : getListener(room.listenerId ?? profile?.listenerId)?.persona;
 
     let summary: string;
     try {

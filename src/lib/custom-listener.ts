@@ -1,58 +1,76 @@
 /**
- * うちの子（自作の聞き手）
+ * 自作の聞き手（AI に渡すカスタムプロンプトを、複数体ぶん持つ）
  *
- * 画面では欄に分けて見せるが、保存先は既存のカスタムプロンプト 1 本
- * （新しい注入面を増やさない）。欄は連結して保存し、開くときに読み戻す。
+ * 1 体は「名前 + 自由記述のカスタムプロンプト」。
  */
 
-export interface CustomListenerFields {
+/** 自作の聞き手 1 体 */
+export interface CustomListenerEntry {
+  id: string;
+  /** 一覧や相談画面に出す名前（空でもよい） */
   name: string;
-  firstPerson: string;
-  callsYou: string;
-  tone: string;
-  background: string;
+  /** 自由記述のカスタムプロンプト */
+  prompt: string;
 }
 
-/** 既存のカスタムプロンプトの上限（src/lib/validation.ts）と同じ */
+/** カスタムプロンプトの上限（src/lib/validation.ts の以前の上限と同じ） */
 export const CUSTOM_LISTENER_MAX_LENGTH = 2000;
+export const CUSTOM_LISTENER_NAME_MAX = 30;
+/** 自作の聞き手を持てる数 */
+export const CUSTOM_LISTENER_MAX_COUNT = 10;
 
-const LABELS: Array<[keyof CustomListenerFields, string]> = [
-  ["name", "名前"],
-  ["firstPerson", "一人称"],
-  ["callsYou", "相手の呼び方"],
-  ["tone", "口調"],
-];
-const BACKGROUND_LABEL = "設定";
+const ID_PATTERN = /^c_[A-Za-z0-9_-]{1,40}$/;
 
-export const EMPTY_CUSTOM_LISTENER: CustomListenerFields = {
-  name: "",
-  firstPerson: "",
-  callsYou: "",
-  tone: "",
-  background: "",
-};
-
-export function composeCustomListener(fields: CustomListenerFields): string {
-  const lines = LABELS.filter(([key]) => fields[key].trim()).map(
-    ([key, label]) => `${label}: ${fields[key].trim().replace(/\n/g, " ")}`
-  );
-  if (fields.background.trim()) {
-    lines.push(`${BACKGROUND_LABEL}:\n${fields.background.trim()}`);
-  }
-  return lines.join("\n");
+export function serializeListeners(listeners: CustomListenerEntry[]): string {
+  return JSON.stringify({ v: 2, listeners });
 }
 
-export function parseCustomListener(text: string): CustomListenerFields {
-  const result = { ...EMPTY_CUSTOM_LISTENER };
-  const lines = text.split("\n");
-  let i = 0;
-  for (; i < lines.length; i++) {
-    const entry = LABELS.find(([, label]) => lines[i].startsWith(`${label}: `));
-    if (!entry) break;
-    result[entry[0]] = lines[i].slice(entry[1].length + 2);
+/** 保存してある文字列を読む。以前の 1 本のカスタムプロンプトは、1 体の聞き手として読む */
+export function parseStoredListeners(text: string): CustomListenerEntry[] {
+  if (!text.trim()) return [];
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (parsed && typeof parsed === "object" && (parsed as { v?: unknown }).v === 2) {
+      const result = validateListeners((parsed as { listeners?: unknown }).listeners);
+      return result.ok ? result.listeners : [];
+    }
+  } catch {
+    // JSON でなければ以前の形式
   }
-  const rest = lines.slice(i);
-  if (rest[0] === `${BACKGROUND_LABEL}:`) rest.shift();
-  result.background = rest.join("\n").trim();
-  return result;
+  return [{ id: "c_legacy", name: "", prompt: text }];
+}
+
+export function validateListeners(
+  input: unknown
+): { ok: true; listeners: CustomListenerEntry[] } | { ok: false; error: string } {
+  if (!Array.isArray(input)) return { ok: false, error: "聞き手の一覧の形式が正しくありません" };
+  if (input.length > CUSTOM_LISTENER_MAX_COUNT) {
+    return { ok: false, error: `聞き手は ${CUSTOM_LISTENER_MAX_COUNT} 体までです` };
+  }
+  const listeners: CustomListenerEntry[] = [];
+  for (const raw of input) {
+    if (!raw || typeof raw !== "object") return { ok: false, error: "聞き手の形式が正しくありません" };
+    const { id, name, prompt } = raw as Record<string, unknown>;
+    if (typeof id !== "string" || !ID_PATTERN.test(id)) {
+      return { ok: false, error: "聞き手の ID が正しくありません" };
+    }
+    if (listeners.some((l) => l.id === id)) return { ok: false, error: "聞き手の ID が重複しています" };
+    if (typeof name !== "string" || typeof prompt !== "string") {
+      return { ok: false, error: "聞き手の形式が正しくありません" };
+    }
+    if (name.length > CUSTOM_LISTENER_NAME_MAX) {
+      return { ok: false, error: `名前は ${CUSTOM_LISTENER_NAME_MAX} 字までです` };
+    }
+    if (prompt.length > CUSTOM_LISTENER_MAX_LENGTH) {
+      return { ok: false, error: `カスタムプロンプトは 1 体あたり ${CUSTOM_LISTENER_MAX_LENGTH} 字までです` };
+    }
+    listeners.push({ id, name, prompt });
+  }
+  return { ok: true, listeners };
+}
+
+/** AI に渡す設定文。名前があれば先頭に添える */
+export function composeCustomListener(entry: Pick<CustomListenerEntry, "name" | "prompt">): string {
+  const name = entry.name.trim();
+  return name ? `名前: ${name}\n${entry.prompt}` : entry.prompt;
 }

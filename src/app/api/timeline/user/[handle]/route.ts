@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { HUMAN_CONSULT_ENABLED } from "@/lib/features";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { optionalAuth, ErrorResponses } from "@/lib/api-helpers";
@@ -33,10 +32,6 @@ interface RouteParams {
 
 // GET /api/timeline/user/[handle] - Get user's consultations (public only, or all if viewing own profile)
 export async function GET(req: NextRequest, { params }: RouteParams) {
-  // 人間相談を隠している間は止める（データは消さない）
-  if (!HUMAN_CONSULT_ENABLED) {
-    return NextResponse.json({ error: "この機能はいま止めています" }, { status: 403 });
-  }
   const { handle } = await params;
   const decodedHandle = decodeURIComponent(handle);
 

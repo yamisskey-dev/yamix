@@ -19,8 +19,8 @@ interface ChatInputProps {
   onToggleAnonymous: () => void;
   /** ローカルセッション同期中は送信不可 */
   syncPending: boolean;
-  /** 聞き手の部屋のとき: げんきのゲージと「まとめて」「区切り」を出す */
-  room?: {
+  /** 本人の AI 相談のとき: げんきのゲージと「まとめて」「区切り」を出す */
+  aiChat?: {
     genki?: GenkiStatus;
     onSummary: () => void;
     onDivider: () => void;
@@ -38,7 +38,7 @@ export function ChatInput({
   isAnonymousResponse,
   onToggleAnonymous,
   syncPending,
-  room,
+  aiChat,
 }: ChatInputProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -66,9 +66,7 @@ export function ChatInput({
             value={value}
             onChange={(e) => onChange(e.target.value)}
             placeholder={
-              room
-                ? "話してみる"
-                : sessionInfo?.isOwner
+              sessionInfo?.isOwner
                 ? sessionInfo.consultType === "PRIVATE"
                   ? "相談してみましょう"
                   : "メッセージを入力..."
@@ -82,13 +80,13 @@ export function ChatInput({
 
           <div className="flex items-center justify-between px-3 pb-3 pt-1 border-t border-base-300/30">
             <div className="flex items-center gap-1 min-w-0">
-              {room && (
+              {aiChat && (
                 <>
                   <button
                     type="button"
                     className="btn btn-xs btn-ghost shrink-0"
-                    onClick={room.onSummary}
-                    disabled={isLoading || room.busy}
+                    onClick={aiChat.onSummary}
+                    disabled={isLoading || aiChat.busy}
                     title="今日話したことを短くまとめてもらう（げんきは減りません）"
                   >
                     まとめて
@@ -96,13 +94,13 @@ export function ChatInput({
                   <button
                     type="button"
                     className="btn btn-xs btn-ghost shrink-0"
-                    onClick={room.onDivider}
-                    disabled={isLoading || room.busy}
+                    onClick={aiChat.onDivider}
+                    disabled={isLoading || aiChat.busy}
                     title="話題を分けたいときに、ここで区切る"
                   >
                     区切る
                   </button>
-                  {room.genki && <GenkiGauge genki={room.genki} />}
+                  {aiChat.genki && <GenkiGauge genki={aiChat.genki} />}
                 </>
               )}
               {sessionInfo && !sessionInfo.isOwner && (sessionInfo.consultType === "PUBLIC" || sessionInfo.consultType === "DIRECTED") && (

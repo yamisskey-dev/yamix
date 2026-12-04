@@ -1,38 +1,54 @@
 import { describe, it, expect } from "vitest";
-import { composeCustomListener, parseCustomListener, CUSTOM_LISTENER_MAX_LENGTH } from "./custom-listener";
+import {
+  composeCustomListener,
+  CUSTOM_LISTENER_MAX_COUNT,
+  parseStoredListeners,
+  serializeListeners,
+  validateListeners,
+} from "./custom-listener";
 
-const fields = {
-  name: "ミケ",
-  firstPerson: "ぼく",
-  callsYou: "相棒",
-  tone: "のんびりした関西弁",
-  background: "古本屋で店番をしている猫。\n雨の日が好き。",
-};
+const mike = { id: "c_1", name: "ミケ", prompt: "のんびりした関西弁で。\nアドバイスより、まず聞いてほしい。" };
 
-describe("custom listener", () => {
-  it("欄を連結して 1 本の設定文にし、読み戻せる", () => {
-    const text = composeCustomListener(fields);
-    expect(text).toContain("名前: ミケ");
-    expect(parseCustomListener(text)).toEqual(fields);
+describe("composeCustomListener", () => {
+  it("名前があれば先頭に添え、プロンプトはそのまま渡す", () => {
+    expect(composeCustomListener(mike)).toBe(`名前: ミケ\n${mike.prompt}`);
   });
 
-  it("空の欄は書き出さない", () => {
-    const text = composeCustomListener({ ...fields, firstPerson: "", tone: " " });
-    expect(text).not.toContain("一人称");
-    expect(text).not.toContain("口調");
+  it("名前がなければプロンプトだけ", () => {
+    expect(composeCustomListener({ name: " ", prompt: "敬語で話してください" })).toBe("敬語で話してください");
+  });
+});
+
+describe("複数の聞き手の保存形式", () => {
+  it("一覧を JSON にして読み戻せる", () => {
+    expect(parseStoredListeners(serializeListeners([mike]))).toEqual([mike]);
   });
 
-  it("欄の形式でない既存のカスタムプロンプトは、設定の欄にそのまま入る", () => {
-    expect(parseCustomListener("敬語で話してください")).toEqual({
-      name: "",
-      firstPerson: "",
-      callsYou: "",
-      tone: "",
-      background: "敬語で話してください",
-    });
+  it("以前の 1 本のカスタムプロンプトは、1 体の聞き手として読む", () => {
+    expect(parseStoredListeners("敬語で話してください")).toEqual([
+      { id: "c_legacy", name: "", prompt: "敬語で話してください" },
+    ]);
   });
 
-  it("上限は既存のカスタムプロンプトと同じ 2000 字", () => {
-    expect(CUSTOM_LISTENER_MAX_LENGTH).toBe(2000);
+  it("空なら 0 体", () => {
+    expect(parseStoredListeners("")).toEqual([]);
+  });
+});
+
+describe("validateListeners", () => {
+  it("正しい一覧を通す（余分な項目は落とす）", () => {
+    expect(validateListeners([{ ...mike, extra: "x" }])).toEqual({ ok: true, listeners: [mike] });
+  });
+
+  it("id の形式、重複、体数、長さを検証する", () => {
+    expect(validateListeners([{ ...mike, id: "ai" }]).ok).toBe(false);
+    expect(validateListeners([mike, mike]).ok).toBe(false);
+    expect(
+      validateListeners(Array.from({ length: CUSTOM_LISTENER_MAX_COUNT + 1 }, (_, i) => ({ ...mike, id: `c_${i}` }))).ok
+    ).toBe(false);
+    expect(validateListeners([{ ...mike, prompt: "あ".repeat(2001) }]).ok).toBe(false);
+    expect(validateListeners([{ ...mike, name: "あ".repeat(31) }]).ok).toBe(false);
+    expect(validateListeners([{ ...mike, name: 1 }]).ok).toBe(false);
+    expect(validateListeners("x").ok).toBe(false);
   });
 });

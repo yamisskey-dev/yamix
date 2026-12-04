@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import useSWR from "swr";
-import { roomApi } from "@/lib/api-client";
+import { aiChatApi } from "@/lib/api-client";
 import { useToastActions } from "@/components/Toast";
 
 interface Props {
@@ -11,12 +11,12 @@ interface Props {
   onClose: () => void;
 }
 
-/** 聞き手が覚えていること（部屋ごとの要約）を見せて、消せるようにする */
+/** AI が覚えていること（相談ごとの要約）を見せて、消せるようにする */
 export function MemoryModal({ sessionId, listenerName, onClose }: Props) {
   const toast = useToastActions();
   const { data, error, isLoading, mutate } = useSWR(
     `/api/chat/sessions/${sessionId}/memory`,
-    () => roomApi.getMemory(sessionId),
+    () => aiChatApi.getMemory(sessionId),
     { revalidateOnFocus: false, shouldRetryOnError: false }
   );
   const [confirming, setConfirming] = useState(false);
@@ -25,7 +25,7 @@ export function MemoryModal({ sessionId, listenerName, onClose }: Props) {
   const handleDelete = async () => {
     setDeleting(true);
     try {
-      await roomApi.deleteMemory(sessionId);
+      await aiChatApi.deleteMemory(sessionId);
       await mutate({ summary: null }, { revalidate: false });
       toast.success("覚えていることを消しました");
     } catch (err) {
@@ -53,7 +53,7 @@ export function MemoryModal({ sessionId, listenerName, onClose }: Props) {
             <p className="text-base-content/60">まだ何も覚えていません。</p>
           )}
           <p className="mt-3 text-xs text-base-content/50">
-            これは、この部屋の前の話をまとめたものです。返事を作るときに AI に渡されます。
+            これは、この相談の前の話をまとめたものです。返事を作るときに AI に渡されます。
             消すと全部が消えます。消した範囲は覚え直しません。
           </p>
         </div>

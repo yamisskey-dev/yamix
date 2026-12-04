@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { HUMAN_CONSULT_ENABLED } from "@/lib/features";
 import { prisma } from "@/lib/prisma";
 import { optionalAuth, ErrorResponses } from "@/lib/api-helpers";
 import { logger } from "@/lib/logger";
@@ -14,10 +13,6 @@ export const revalidate = 0;
 
 // GET /api/timeline - Get individual posts (questions + answers) chronologically
 export async function GET(req: NextRequest) {
-  // 人間相談を隠している間は止める（データは消さない）
-  if (!HUMAN_CONSULT_ENABLED) {
-    return NextResponse.json({ error: "この機能はいま止めています" }, { status: 403 });
-  }
   const { searchParams } = new URL(req.url);
   const limit = parseLimit(searchParams.get("limit"));
   const cursor = searchParams.get("cursor");

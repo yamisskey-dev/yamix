@@ -3,16 +3,15 @@
 import { takePendingFirstMessage } from "@/lib/pending-first-message";
 import { useState, useRef, useEffect, use, lazy, Suspense } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import useSWR from "swr";
 import { ChatBubble, CrisisAlert } from "@/components/ChatBubble";
 import { CrisisResources } from "@/components/CrisisResources";
 import { MemoryModal } from "@/components/MemoryModal";
 import { ShareImageModal } from "@/components/ShareImageModal";
 import { localSessionStore } from "@/lib/local-session-store";
-import { chatApi, userApi, messageApi, roomApi, api } from "@/lib/api-client";
-import { HUMAN_CONSULT_ENABLED } from "@/lib/features";
-import { getListener, pickGreeting } from "@/lib/listeners";
+import { chatApi, userApi, messageApi, aiChatApi, api } from "@/lib/api-client";
+import { displayListener, pickGreeting } from "@/lib/listeners";
+import { useListeners } from "@/hooks/useListeners";
 import { formatRefillTime, jstHour } from "@/lib/genki-display";
 import { clientLogger } from "@/lib/client-logger";
 import { useToastActions } from "@/components/Toast";
@@ -145,24 +144,20 @@ export default function ChatSessionPage({ params }: PageProps) {
   const [sessionInfo, setSessionInfo] = useState<SessionInfo | null>(null);
   const [sentGasMessageIds, setSentGasMessageIds] = useState<Set<string>>(new Set());
 
-  // 聞き手の部屋（本人の PRIVATE セッションで listenerId があるとき）
-  const listener =
-    sessionInfo?.isOwner && sessionInfo.consultType === "PRIVATE"
-      ? getListener(sessionInfo.listenerId)
-      : undefined;
+  // 本人の AI 相談（げんき、まとめ、区切り、覚えていることを出す）
+  const isAiChat = !!sessionInfo?.isOwner && sessionInfo.consultType === "PRIVATE";
+  // この相談で話す聞き手（指定がなければ既定の聞き手。どちらも無ければ素の AI）
+  const { data: listeners } = useListeners();
+  const listener = isAiChat
+    ? displayListener(sessionInfo.listenerId ?? listeners?.defaultListenerId, listeners?.custom ?? [])
+    : undefined;
   const aiAvatar = listener ? { src: listener.avatar, name: listener.name } : undefined;
-  // 人間相談を隠す構成のときだけ、聞き手のいない PRIVATE は読むだけにする
-  const isReadOnly =
-    !HUMAN_CONSULT_ENABLED &&
-    !isLocalSession &&
-    sessionInfo?.consultType === "PRIVATE" &&
-    !sessionInfo.listenerId;
 
   // 今日のげんき（取れないときはゲージを出さない）
   const { data: genki, mutate: mutateGenki } = useSWR(
-    listener ? "/api/genki" : null,
+    isAiChat ? "/api/genki" : null,
     async () => {
-      const status = await roomApi.getGenki();
+      const status = await aiChatApi.getGenki();
       return { ...status, refillLabel: formatRefillTime(status.nextRefillAt, new Date()) };
     },
     { revalidateOnFocus: false, shouldRetryOnError: false }
@@ -173,7 +168,7 @@ export default function ChatSessionPage({ params }: PageProps) {
 
   const [isRoomBusy, setIsRoomBusy] = useState(false);
   const [showMemory, setShowMemory] = useState(false);
-  // 部屋を開いたときの挨拶（固定文から選ぶ。保存しない）
+  // 相談を開いたときの挨拶（固定文から選ぶ。保存しない）
   const [greetingSeed] = useState(() => ({ hour: jstHour(new Date()), random: Math.random() }));
 
   // 画像にする対象（紹介カード、または最後のやりとり）
@@ -191,8 +186,8 @@ export default function ChatSessionPage({ params }: PageProps) {
     setIsRoomBusy(true);
     try {
       const { message } = await (kind === "summary"
-        ? roomApi.summarize(sessionId)
-        : roomApi.addDivider(sessionId));
+        ? aiChatApi.summarize(sessionId)
+        : aiChatApi.addDivider(sessionId));
       setMessages((prev) => [
         ...prev,
         {
@@ -700,7 +695,7 @@ export default function ChatSessionPage({ params }: PageProps) {
         sessionInfo={sessionInfo}
         onDeleteClick={() => deleteModalRef.current?.showModal()}
         listener={listener}
-        onMemoryClick={() => setShowMemory(true)}
+        onMemoryClick={isAiChat && !isLocalSession ? () => setShowMemory(true) : undefined}
         onCardClick={() => listener && setShareImage({ quote: listener.tagline })}
         onShareReplyClick={
           // 危機フラグ中は画像の書き出しを出さない
@@ -803,7 +798,7 @@ export default function ChatSessionPage({ params }: PageProps) {
           )}
 
           {/* げんき切れ: 検出結果と無関係に、窓口を同じ面に出す */}
-          {listener && refillLabel !== null && (
+          {isAiChat && refillLabel !== null && (
             <div className="card bg-base-200 my-3 max-w-2xl mx-auto" role="status">
               <div className="card-body p-4 gap-3">
                 <p className="text-sm">
@@ -825,29 +820,23 @@ export default function ChatSessionPage({ params }: PageProps) {
       </div>
 
       {/* Input Area */}
-      {isReadOnly ? (
-        <div className="p-4 text-center text-sm text-base-content/60">
-          これまでの相談は読むだけです。
-          <Link href="/main" className="link ml-1">聞き手と話す</Link>
-        </div>
-      ) : (
-        <ChatInput
-          value={inputValue}
-          onChange={setInputValue}
-          onSubmit={handleSubmit}
-          isLoading={isLoading}
-          sessionInfo={sessionInfo}
-          isAnonymousResponse={isAnonymousResponse}
-          onToggleAnonymous={() => setIsAnonymousResponse(!isAnonymousResponse)}
-          syncPending={!!(isLocalSession && localSession && !localSession.synced)}
-          room={listener ? {
-            genki,
-            onSummary: () => addRoomMessage("summary"),
-            onDivider: () => addRoomMessage("divider"),
-            busy: isRoomBusy,
-          } : undefined}
-        />
-      )}
+      <ChatInput
+        value={inputValue}
+        onChange={setInputValue}
+        onSubmit={handleSubmit}
+        isLoading={isLoading}
+        sessionInfo={sessionInfo}
+        isAnonymousResponse={isAnonymousResponse}
+        onToggleAnonymous={() => setIsAnonymousResponse(!isAnonymousResponse)}
+        syncPending={!!(isLocalSession && localSession && !localSession.synced)}
+        aiChat={isAiChat ? {
+          genki,
+          onSummary: () => addRoomMessage("summary"),
+          onDivider: () => addRoomMessage("divider"),
+          // サーバーに作られる前の相談には、まとめも区切りも入れられない
+          busy: isRoomBusy || isLocalSession,
+        } : undefined}
+      />
 
       {listener && shareImage && (
         <ShareImageModal
@@ -858,10 +847,10 @@ export default function ChatSessionPage({ params }: PageProps) {
         />
       )}
 
-      {listener && showMemory && (
+      {isAiChat && showMemory && (
         <MemoryModal
           sessionId={sessionId}
-          listenerName={listener.name}
+          listenerName={listener?.name ?? "AI"}
           onClose={() => setShowMemory(false)}
         />
       )}

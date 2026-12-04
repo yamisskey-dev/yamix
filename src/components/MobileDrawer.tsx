@@ -2,7 +2,6 @@
 
 import { useEffect, useCallback, ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { HUMAN_CONSULT_ENABLED } from "@/lib/features";
 
 interface MobileDrawerProps {
   isOpen: boolean;
@@ -214,7 +213,6 @@ export function MobileBottomNav({ pathname, onMenuClick, onNavigate, unreadNotif
         <MenuIcon className="h-5 w-5" />
       </button>
 
-      {HUMAN_CONSULT_ENABLED && (<>
       {/* Timeline Button */}
       <button
         onClick={() => onNavigate("/main/timeline")}
@@ -246,13 +244,12 @@ export function MobileBottomNav({ pathname, onMenuClick, onNavigate, unreadNotif
           </span>
         )}
       </button>
-      </>)}
 
-      {/* New Consultation Button (Right, Gradient)。人間相談を隠しているあいだは、続きの部屋へ */}
+      {/* New Consultation Button (Right, Gradient) */}
       <button
         onClick={() => onNavigate("/main")}
         className="flex items-center justify-center w-[42px] h-[42px] justify-self-center my-3 rounded-full bg-linear-to-r from-primary to-secondary text-primary-content hover:brightness-110 transition-all duration-150 ease-smooth focus:outline-hidden focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-base-100 shadow-soft"
-        aria-label={HUMAN_CONSULT_ENABLED ? "新しい相談" : "話す"}
+        aria-label="新しい相談"
       >
         <ChatIcon className="h-5 w-5" />
       </button>

@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { authenticateRequest, ErrorResponses } from "@/lib/api-helpers";
 import { safeDecryptMessage } from "@/lib/encryption";
-import { findOwnRoom } from "@/lib/room";
+import { findOwnAiSession } from "@/lib/room";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -17,9 +17,9 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
   const { id } = await params;
 
   try {
-    const room = await findOwnRoom(id, payload.userId);
+    const room = await findOwnAiSession(id, payload.userId);
     if (!room) {
-      return NextResponse.json({ error: "Room not found" }, { status: 404 });
+      return NextResponse.json({ error: "Session not found" }, { status: 404 });
     }
     return NextResponse.json({
       summary: room.contextSummary ? safeDecryptMessage(room.contextSummary, payload.userId) : null,
@@ -39,9 +39,9 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
   const { id } = await params;
 
   try {
-    const room = await findOwnRoom(id, payload.userId);
+    const room = await findOwnAiSession(id, payload.userId);
     if (!room) {
-      return NextResponse.json({ error: "Room not found" }, { status: 404 });
+      return NextResponse.json({ error: "Session not found" }, { status: 404 });
     }
 
     const messageCount = await prisma.chatMessage.count({ where: { sessionId: id } });

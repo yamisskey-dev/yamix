@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { authenticateRequest, ErrorResponses } from "@/lib/api-helpers";
 import { encryptMessage } from "@/lib/encryption";
-import { findOwnRoom } from "@/lib/room";
+import { findOwnAiSession } from "@/lib/room";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -18,9 +18,9 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
   const { id } = await params;
 
   try {
-    const room = await findOwnRoom(id, payload.userId);
+    const room = await findOwnAiSession(id, payload.userId);
     if (!room) {
-      return NextResponse.json({ error: "Room not found" }, { status: 404 });
+      return NextResponse.json({ error: "Session not found" }, { status: 404 });
     }
 
     // 区切りが連続しないようにする

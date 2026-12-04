@@ -16,8 +16,8 @@ describe("wrapText", () => {
 });
 
 describe("shareUrl", () => {
-  it("プリセットは計測用の短いパス、自作は入口だけ", () => {
-    expect(shareUrl("https://mix.example", "koharu")).toBe("https://mix.example/c/koharu");
-    expect(shareUrl("https://mix.example", "custom")).toBe("https://mix.example");
+  it("運営の聞き手は計測用の短いパス、自作は入口だけ", () => {
+    expect(shareUrl("https://mix.example", "ai")).toBe("https://mix.example/c/ai");
+    expect(shareUrl("https://mix.example", "c_1")).toBe("https://mix.example");
   });
 });

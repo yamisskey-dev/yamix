@@ -1,10 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
   PRESET_LISTENERS,
-  CUSTOM_LISTENER_ID,
   isListenerId,
-  getListener,
-  resolveListenerContext,
+  displayListener,
+  resolveListenerPrompt,
 } from "./listeners";
 
 describe("listeners", () => {
@@ -20,49 +19,53 @@ describe("listeners", () => {
     }
   });
 
-  it("isListenerId はプリセットと自作だけを通す", () => {
+  it("isListenerId は運営の聞き手だけを通す", () => {
     expect(isListenerId(PRESET_LISTENERS[0].id)).toBe(true);
-    expect(isListenerId(CUSTOM_LISTENER_ID)).toBe(true);
-    expect(isListenerId("someone-else")).toBe(false);
+    expect(isListenerId("c_1")).toBe(false);
     expect(isListenerId(null)).toBe(false);
   });
 
-  it("getListener は自作の聞き手も返す", () => {
-    expect(getListener(CUSTOM_LISTENER_ID)?.id).toBe(CUSTOM_LISTENER_ID);
-    expect(getListener("nope")).toBeUndefined();
+  it("displayListener は自作の聞き手を本人が付けた名前で返す", () => {
+    expect(displayListener("ai", [])?.name).toBe("藍");
+    expect(displayListener("c_1", [{ id: "c_1", name: "ミケ" }])).toMatchObject({ id: "c_1", name: "ミケ" });
+    expect(displayListener("c_1", [{ id: "c_1", name: "" }])?.name).toBe("うちの子");
+    expect(displayListener("c_gone", [])).toBeUndefined();
   });
 });
 
-describe("resolveListenerContext", () => {
-  const preset = PRESET_LISTENERS[0];
+describe("resolveListenerPrompt", () => {
+  const mike = { id: "c_1", name: "ミケ", prompt: "のんびりした関西弁で。" };
+  const base = { defaultListenerId: null, customs: [mike], crisisFlagActive: false };
 
-  it("プリセットの部屋: 設定文を渡し、カスタムプロンプトは使わない", () => {
-    expect(resolveListenerContext(preset.id, false)).toEqual({
-      persona: preset.persona,
-      useCustomPrompt: false,
-    });
+  it("運営の聞き手: 設定文を渡し、本人の設定文は使わない", () => {
+    const r = resolveListenerPrompt({ ...base, sessionListenerId: "ai" });
+    expect(r.persona).toContain("藍");
+    expect(r.customPrompt).toBeUndefined();
+    expect(r.name).toBe("藍");
   });
 
-  it("自作の部屋: カスタムプロンプトだけを使う", () => {
-    expect(resolveListenerContext(CUSTOM_LISTENER_ID, false)).toEqual({
-      persona: undefined,
-      useCustomPrompt: true,
-    });
+  it("自作の聞き手: その聞き手の設定文だけを使う", () => {
+    const r = resolveListenerPrompt({ ...base, sessionListenerId: "c_1" });
+    expect(r.persona).toBeUndefined();
+    expect(r.customPrompt).toContain("名前: ミケ");
+    expect(r.name).toBe("ミケ");
   });
 
-  it("危機フラグ中は、どの部屋でも設定文もカスタムプロンプトも渡さない", () => {
-    for (const id of [preset.id, CUSTOM_LISTENER_ID]) {
-      expect(resolveListenerContext(id, true)).toEqual({
-        persona: undefined,
-        useCustomPrompt: false,
-      });
-    }
+  it("相談に聞き手の指定がなければ、既定の聞き手を使う", () => {
+    const r = resolveListenerPrompt({ ...base, sessionListenerId: null, defaultListenerId: "c_1" });
+    expect(r.customPrompt).toContain("名前: ミケ");
   });
 
-  it("部屋でないセッション（聞き手なし）には何も渡さない", () => {
-    expect(resolveListenerContext(null, false)).toEqual({
-      persona: undefined,
-      useCustomPrompt: false,
-    });
+  it("指定も既定もなければ、何も渡さない", () => {
+    expect(resolveListenerPrompt({ ...base, sessionListenerId: null })).toEqual({});
+  });
+
+  it("消した聞き手を指していたら、何も渡さない", () => {
+    expect(resolveListenerPrompt({ ...base, sessionListenerId: "c_gone" })).toEqual({});
+  });
+
+  it("危機フラグ中は、どの聞き手でも何も渡さない", () => {
+    expect(resolveListenerPrompt({ ...base, sessionListenerId: "ai", crisisFlagActive: true })).toEqual({});
+    expect(resolveListenerPrompt({ ...base, sessionListenerId: "c_1", crisisFlagActive: true })).toEqual({});
   });
 });

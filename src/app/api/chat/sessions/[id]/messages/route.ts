@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { loadCustomListenerText } from "@/lib/custom-listener-store";
+import { loadCustomListeners } from "@/lib/custom-listener-store";
 import { countEvent, markActiveWeek } from "@/lib/metrics";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
@@ -17,7 +17,7 @@ import { updateSessionSummaryIfNeeded } from "@/lib/conversation-memory";
 import { QUERY_LIMITS, PrismaMessage, hasMentionYamii, removeMentionYamii } from "@/lib/constants";
 import { getEconomyConfig, processDailyEconomy, spendYami, InsufficientYamiError } from "@/lib/economy";
 import { isCrisisFlagActive } from "@/lib/crisis-flag";
-import { resolveListenerContext } from "@/lib/listeners";
+import { resolveListenerPrompt } from "@/lib/listeners";
 import { decideWhenOutOfGenki, nextRefillAt } from "@/lib/genki";
 import { countExemptToday } from "@/lib/room";
 import { StreamingOutputFilter, SEXUAL_CONTENT_REPLACEMENT } from "@/lib/output-filter";
@@ -494,12 +494,13 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     }
     // 付与と減衰は残高画面を開かなくても、送信のたびに日付を見て実行する
     const { finalBalance } = await processDailyEconomy(wallet.id);
+    const isOwnPrivate = session.consultType === "PRIVATE";
 
-    // げんき切れ: 部屋では危機検出だけは必ず通し、危機のときだけ保存して応答する
+    // げんき切れ: AI 相談では危機検出だけは必ず通し、危機のときだけ保存して応答する
     let exempt = false;
     let crisisNow = false;
     if (finalBalance < consultCost) {
-      if (!session.listenerId) {
+      if (!isOwnPrivate) {
         return NextResponse.json(INSUFFICIENT_YAMI_BODY, { status: 400 });
       }
 
@@ -533,7 +534,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       void countEvent("exempt_reply");
     }
 
-    if (session.listenerId) {
+    if (isOwnPrivate) {
       void markActiveWeek(payload.userId);
       if (isFirstMessage) void countEvent("first_message");
     }
@@ -547,8 +548,8 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json(LLM_UNAVAILABLE_BODY, { status: 503 });
     }
 
-    // Generate title for first message（部屋は聞き手の名前がタイトルなので作らない）
-    const generatedTitle = isFirstMessage && !session.listenerId
+    // Generate title for first message
+    const generatedTitle = isFirstMessage
       ? await yamiiClient.generateTitle(userMessage)
       : null;
 
@@ -557,21 +558,27 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       // （PRIVATE の本人セッション）で、危機フラグが立っていないときだけ
       // 免除中は危機対応に固定し、聞き手の口調も自作の設定も使わない
       const crisisFlagActive = exempt || (await isCrisisFlagActive(payload.userId));
-      const isOwnPrivate = session.consultType === "PRIVATE";
-      const { persona, useCustomPrompt } =
-        isOwnPrivate && !session.listenerId
-          ? // 聞き手のいない AI 相談（以前からの形）: 以前どおり本人の設定を使う
-            { persona: undefined, useCustomPrompt: !crisisFlagActive }
-          : resolveListenerContext(isOwnPrivate ? session.listenerId : null, crisisFlagActive);
-
-      // うちの子の設定文は Yamix の DB（暗号化）から読んで、この応答にだけ渡す
-      const customPrompt = useCustomPrompt
-        ? await loadCustomListenerText(payload.userId)
-        : undefined;
+      // 聞き手（どの AI に話すか）が効くのは、本人の PRIVATE の相談だけ。
+      // 自作の聞き手の設定文は Yamix の DB（暗号化）から読んで、この応答にだけ渡す
+      let persona: string | undefined;
+      let customPrompt: string | undefined;
+      if (isOwnPrivate && !crisisFlagActive) {
+        const [customs, profile] = await Promise.all([
+          loadCustomListeners(payload.userId),
+          prisma.profile.findUnique({ where: { userId: payload.userId }, select: { listenerId: true } }),
+        ]);
+        ({ persona, customPrompt } = resolveListenerPrompt({
+          sessionListenerId: session.listenerId,
+          defaultListenerId: profile?.listenerId,
+          customs,
+          crisisFlagActive,
+        }));
+      }
+      const useCustomPrompt = customPrompt !== undefined;
 
       // この 1 通でげんきが尽きるなら、聞き手に区切らせる
       const closingTurn =
-        Boolean(session.listenerId) && !exempt && finalBalance - consultCost < consultCost;
+        isOwnPrivate && !exempt && finalBalance - consultCost < consultCost;
 
       return handleStreamingResponse({
         sessionId, userMessage, payload, session, existingMessages,

@@ -1,4 +1,4 @@
-import { CUSTOM_LISTENER_ID } from "./listeners";
+import { isListenerId } from "./listeners";
 
 /** 画像に入れる文字の折り返し。行数の上限を超えたら「…」で切る */
 export function wrapText(text: string, charsPerLine: number, maxLines: number): string[] {
@@ -19,5 +19,5 @@ export function wrapText(text: string, charsPerLine: number, maxLines: number): 
 
 /** 画像に載せる URL。本文は URL に載せない */
 export function shareUrl(origin: string, listenerId: string): string {
-  return listenerId === CUSTOM_LISTENER_ID ? origin : `${origin}/c/${listenerId}`;
+  return isListenerId(listenerId) ? `${origin}/c/${listenerId}` : origin;
 }

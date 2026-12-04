@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { HUMAN_CONSULT_ENABLED } from "@/lib/features";
+import { isListenerId } from "@/lib/listeners";
+import { loadCustomListeners } from "@/lib/custom-listener-store";
+import { countEvent } from "@/lib/metrics";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import type { ChatSessionListItem, ChatSessionsResponse } from "@/types";
@@ -157,11 +159,6 @@ export async function GET(req: NextRequest) {
 
 // POST /api/chat/sessions - Create new chat session
 export async function POST(req: NextRequest) {
-  // 新しい会話は聞き手の部屋（/api/rooms）で始める。人間相談を戻すまで、ここからは作らない
-  if (!HUMAN_CONSULT_ENABLED) {
-    return NextResponse.json({ error: "この機能はいま止めています" }, { status: 403 });
-  }
-
   const authResult = await authenticateRequest(req);
   if ("error" in authResult) return authResult.error;
   const { payload } = authResult;
@@ -190,7 +187,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: validation.error }, { status: 400 });
     }
 
-    const { consultType, isAnonymous, allowAnonymousResponses, category, targetUserHandles, initialMessage } = validation.data;
+    const { consultType, isAnonymous, allowAnonymousResponses, category, targetUserHandles, initialMessage, listenerId } = validation.data;
+
+    // 聞き手（どの AI に話すか）: 運営の聞き手か、自分で作った聞き手だけ
+    if (listenerId && !isListenerId(listenerId)) {
+      const customs = await loadCustomListeners(payload.userId);
+      if (!customs.some((c) => c.id === listenerId)) {
+        return NextResponse.json({ error: "聞き手が見つかりません" }, { status: 400 });
+      }
+    }
+    if (listenerId) void countEvent("listener_select");
 
     // DIRECTED: 指名先ユーザーを検索
     let targetUserIds: string[] = [];
@@ -271,6 +277,7 @@ export async function POST(req: NextRequest) {
           isAnonymous,
           allowAnonymousResponses,
           category,
+          listenerId: listenerId ?? null,
           ...(consultType === "DIRECTED" && targetUserIds.length > 0 && {
             targets: {
               create: targetUserIds.map((uid) => ({ userId: uid })),

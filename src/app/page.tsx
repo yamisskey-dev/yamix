@@ -76,7 +76,7 @@ export default function LoginPage() {
   const login = async (host: string) => {
     setIsLoading(true);
     localStorage.setItem("yamix_server", host);
-    // ここで書いた 1 通は、ログイン後に聞き手の部屋の入力欄へ引き継ぐ
+    // ここで書いた 1 通は、ログイン後に相談の入力欄へ引き継ぐ
     if (firstMessage.trim()) {
       sessionStorage.setItem(PENDING_FIRST_MESSAGE_KEY, firstMessage.trim());
     }

@@ -49,13 +49,9 @@ function groupSessionsByDate(sessions: ChatSessionListItem[]) {
 interface Props {
   onSessionSelect?: () => void;
   searchQuery?: string;
-  /** 一覧から除くセッション（聞き手の部屋） */
-  excludeIds?: string[];
-  /** 一覧の見出し。指定したときは、空なら何も出さない */
-  heading?: string;
 }
 
-export function ChatSessionList({ onSessionSelect, searchQuery = "", excludeIds, heading }: Props) {
+export function ChatSessionList({ onSessionSelect, searchQuery = "" }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const { bookmarkedIds, toggle: toggleBookmark } = useBookmarks();
@@ -71,15 +67,14 @@ export function ChatSessionList({ onSessionSelect, searchQuery = "", excludeIds,
 
   // Filter sessions by search query
   const filteredSessions = useMemo(() => {
-    const visible = excludeIds ? sessions.filter((s) => !excludeIds.includes(s.id)) : sessions;
-    if (!searchQuery.trim()) return visible;
+    if (!searchQuery.trim()) return sessions;
     const query = searchQuery.toLowerCase();
-    return visible.filter(
+    return sessions.filter(
       (session) =>
         session.title?.toLowerCase().includes(query) ||
         session.preview?.toLowerCase().includes(query)
     );
-  }, [sessions, searchQuery, excludeIds]);
+  }, [sessions, searchQuery]);
 
   const fetchSessions = useCallback(async (cursorId?: string | null) => {
     // NOTE: 同期実行区間で setState しない（effect からの呼び出しでカスケードレンダーを防ぐ）
@@ -257,8 +252,6 @@ export function ChatSessionList({ onSessionSelect, searchQuery = "", excludeIds,
     );
   }
 
-  if (heading && filteredSessions.length === 0) return null;
-
   if (sessions.length === 0) {
     return (
       <EmptyState
@@ -312,10 +305,6 @@ export function ChatSessionList({ onSessionSelect, searchQuery = "", excludeIds,
 
   return (
     <div className="flex flex-col">
-      {heading && (
-        <div className="px-3 pt-3 pb-1 text-xs font-medium text-base-content/50">{heading}</div>
-      )}
-
       {/* No search results */}
       {searchQuery && filteredSessions.length === 0 && (
         <div className="flex flex-col items-center justify-center py-6 text-center">

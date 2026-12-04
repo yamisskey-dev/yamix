@@ -29,7 +29,7 @@ interface ChatBubbleProps {
   isCrisis?: boolean; // 危機判定されたメッセージ
   hasSentGas?: boolean; // このメッセージにGasを送信済みかどうか
   isBlockingUser?: boolean; // このユーザーをブロック処理中かどうか
-  aiAvatar?: { src: string; name: string }; // 聞き手の部屋では AI のアバターを聞き手の立ち絵にする
+  aiAvatar?: { src: string; name: string }; // 聞き手を選んだ相談では、AI のアバターを聞き手のアイコンにする
 }
 
 export const ChatBubble = memo(function ChatBubble({

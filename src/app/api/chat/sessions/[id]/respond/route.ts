@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { HUMAN_CONSULT_ENABLED } from "@/lib/features";
 import { sanitizeAssistantText } from "@/lib/output-filter";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
@@ -25,10 +24,6 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
   const authResult = await authenticateRequest(req);
   if ("error" in authResult) return authResult.error;
   const { payload } = authResult;
-
-  if (!HUMAN_CONSULT_ENABLED) {
-    return NextResponse.json({ error: "この機能はいま止めています" }, { status: 403 });
-  }
 
   const { id } = await params;
 

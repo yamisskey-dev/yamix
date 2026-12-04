@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { HUMAN_CONSULT_ENABLED } from "@/lib/features";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { safeDecryptMessage } from "@/lib/encryption";
@@ -64,11 +63,6 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     // Check authorization: owner, PUBLIC viewers, or DIRECTED targets
     const isOwner = session.userId === payload.userId;
     const isPublic = session.consultType === "PUBLIC";
-
-    // 人間相談を隠している間、公開・指名の相談は持ち主だけが読める
-    if (!isOwner && !HUMAN_CONSULT_ENABLED) {
-      return NextResponse.json({ error: "Session not found" }, { status: 404 });
-    }
 
     if (!isOwner && !isPublic) {
       // DIRECTED: allow target users
@@ -162,21 +156,12 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: "Not authorized" }, { status: 403 });
     }
 
-    // 聞き手の部屋は PRIVATE 固定で、タイトル（聞き手の名前）も変えない
-    if (session.listenerId) {
-      return NextResponse.json({ error: "聞き手の部屋は変更できません" }, { status: 403 });
-    }
-
     const updateData: { title?: string; consultType?: "PRIVATE" | "PUBLIC"; updatedAt: Date } = {
       updatedAt: new Date(),
     };
 
     if (body.title !== undefined) {
       updateData.title = body.title;
-    }
-
-    if (body.consultType !== undefined && body.consultType !== "PRIVATE" && !HUMAN_CONSULT_ENABLED) {
-      return NextResponse.json({ error: "この機能はいま止めています" }, { status: 403 });
     }
 
     if (body.consultType !== undefined) {

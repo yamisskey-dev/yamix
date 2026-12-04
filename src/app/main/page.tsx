@@ -1,197 +1,16 @@
 "use client";
 
 import { useState, useRef, useEffect, useMemo, useCallback, lazy, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import Image from "next/image";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { localSessionStore } from "@/lib/local-session-store";
 import { CrisisResources } from "@/components/CrisisResources";
-import { HUMAN_CONSULT_ENABLED } from "@/lib/features";
-import { ALL_LISTENERS, CUSTOM_LISTENER_ID } from "@/lib/listeners";
-import { roomApi } from "@/lib/api-client";
-import { useRooms } from "@/hooks/useRooms";
-import { useToastActions } from "@/components/Toast";
+import { useListeners } from "@/hooks/useListeners";
+import { PRESET_LISTENERS } from "@/lib/listeners";
 
 const LoadingSpinner = lazy(() => import("@/components/LoadingSpinner").then(mod => ({ default: mod.LoadingSpinner })));
 
-export default function HomePage() {
-  return (
-    <Suspense fallback={null}>
-      <HomeSwitch />
-    </Suspense>
-  );
-}
-
-// 既定は以前のホーム（相談フォーム）に聞き手の入口を足したもの。
-// ?choose=1 と、人間相談を隠す構成では、聞き手を選ぶ画面を出す
-function HomeSwitch() {
-  const choosing = useSearchParams().get("choose") === "1";
-  return HUMAN_CONSULT_ENABLED && !choosing ? <NewChatPage /> : <ListenerHome />;
-}
-
-/** 以前のホームに足す、聞き手の部屋への入口 */
-function ListenerEntrance() {
-  const router = useRouter();
-  const toast = useToastActions();
-  const { mutate } = useRooms();
-  const [selectingId, setSelectingId] = useState<string | null>(null);
-
-  const enterRoom = async (listenerId: string) => {
-    setSelectingId(listenerId);
-    try {
-      const { sessionId } = await roomApi.selectListener(listenerId);
-      mutate();
-      router.push(`/main/chat/${sessionId}`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "部屋を開けませんでした");
-      setSelectingId(null);
-    }
-  };
-
-  return (
-    <div className="mb-4 text-center">
-      <p className="text-xs text-base-content/50 mb-2">聞き手と、続きから話す</p>
-      <div className="flex justify-center gap-4">
-        {ALL_LISTENERS.map((listener) => (
-          <button
-            key={listener.id}
-            className="flex flex-col items-center gap-1 text-xs text-base-content/70 hover:text-primary transition-colors"
-            onClick={() => enterRoom(listener.id)}
-            disabled={selectingId !== null}
-            title={listener.tagline}
-          >
-            <Image
-              src={listener.avatar}
-              alt=""
-              width={48}
-              height={48}
-              className={`w-12 h-12 rounded-full bg-base-300 ${selectingId === listener.id ? "opacity-50" : ""}`}
-            />
-            {listener.name}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** 聞き手を選ぶ画面。選択済みならその部屋へ進む（?choose=1 で選択画面を出す） */
-function ListenerHome() {
-  const router = useRouter();
-  const toast = useToastActions();
-  const forceChoose = useSearchParams().get("choose") === "1";
-  const { data, error, mutate } = useRooms();
-  const [selectingId, setSelectingId] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  const enterRoom = useCallback(async (listenerId: string) => {
-    setSelectingId(listenerId);
-    try {
-      const { sessionId } = await roomApi.selectListener(listenerId);
-      mutate();
-      router.replace(`/main/chat/${sessionId}`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "部屋を開けませんでした");
-      setSelectingId(null);
-      setFailed(true);
-    }
-  }, [mutate, router, toast]);
-
-  // 選択済みなら続きの部屋へ
-  const currentRoomId = data?.rooms.find((r) => r.listenerId === data.listenerId)?.id;
-  const shouldEnter = !forceChoose && !!data?.listenerId;
-  useEffect(() => {
-    if (!shouldEnter || !data?.listenerId) return;
-    if (currentRoomId) {
-      router.replace(`/main/chat/${currentRoomId}`);
-    } else {
-      // 選んだ聞き手の部屋がない（消した等）ときは作り直す
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      enterRoom(data.listenerId);
-    }
-  }, [shouldEnter, currentRoomId, data?.listenerId, router, enterRoom]);
-
-  if ((!data && !error) || (shouldEnter && !failed)) {
-    return (
-      <div className="flex-1 flex items-center justify-center">
-        <span className="loading loading-spinner loading-md text-base-content/40" />
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex-1 overflow-y-auto p-3 pb-20 window:pb-4">
-      <div className="max-w-2xl mx-auto space-y-4">
-        <div className="px-1 pt-2">
-          <h1 className="text-lg font-bold">誰に話す？</h1>
-          <p className="text-sm text-base-content/60 mt-1">
-            あとからいつでも変えられます。聞き手を変えても、前の部屋は残ります。
-          </p>
-        </div>
-
-        {ALL_LISTENERS.map((listener) => (
-          <div key={listener.id} className="card bg-base-200">
-            <div className="card-body p-4 flex-row items-start gap-4">
-              <Image
-                src={listener.avatar}
-                alt=""
-                width={72}
-                height={72}
-                className="w-[72px] h-[72px] rounded-full shrink-0 bg-base-300"
-              />
-              <div className="flex-1 min-w-0">
-                <h2 className="font-bold flex items-center gap-2">
-                  {listener.name}
-                  {data?.listenerId === listener.id && (
-                    <span className="badge badge-sm badge-ghost font-normal">いま話している</span>
-                  )}
-                </h2>
-                <p className="text-sm mt-1">「{listener.tagline}」</p>
-                <p className="text-sm text-base-content/60 mt-1">{listener.profile}</p>
-                {listener.id === CUSTOM_LISTENER_ID && (
-                  <p className="text-xs text-base-content/50 mt-1">
-                    名前や口調は「設定」の「うちの子を作る」で決めます。
-                  </p>
-                )}
-                <div className="card-actions justify-end mt-2">
-                  <button
-                    className="btn btn-primary btn-sm"
-                    onClick={() => enterRoom(listener.id)}
-                    disabled={selectingId !== null}
-                  >
-                    {selectingId === listener.id ? (
-                      <span className="loading loading-spinner loading-xs" />
-                    ) : (
-                      `${listener.name}と話す`
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        ))}
-
-        <div className="card bg-base-200">
-          <div className="card-body p-4 text-sm text-base-content/70 gap-1">
-            <p>聞き手は AI です。専門家ではありません。</p>
-            <p>話した内容は保存され、返事を作るために AI（LLM）に送られます。</p>
-          </div>
-        </div>
-
-        <details className="text-center">
-          <summary className="inline-block cursor-pointer text-xs text-base-content/50 hover:text-base-content/80">
-            今すぐつらいとき
-          </summary>
-          <div className="mt-2 inline-block text-left rounded-lg bg-base-200 p-3">
-            <CrisisResources />
-          </div>
-        </details>
-      </div>
-    </div>
-  );
-}
-
-/** 人間相談を出しているときの、相談種別つきの入力フォーム */
-function NewChatPage() {
+export default function NewChatPage() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string>();
@@ -217,7 +36,10 @@ function NewChatPage() {
   });
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-
+  const { data: listeners } = useListeners();
+  // 話す相手。undefined は「まだ選んでいない」（既定の聞き手を初期値にする）、null は「おまかせ」
+  const [pickedListenerId, setPickedListenerId] = useState<string | null>();
+  const listenerId = pickedListenerId === undefined ? (listeners?.defaultListenerId ?? null) : pickedListenerId;
 
   // Save user to recent history
   const saveToRecentUsers = useCallback((user: { id?: string; handle: string; displayName: string | null; avatarUrl: string | null }) => {
@@ -315,8 +137,8 @@ function NewChatPage() {
         initialMessage: messageContent,
         isAnonymous: consultType !== "PRIVATE" ? isAnonymous : false,
         targetUserIds: consultType === "DIRECTED" ? targetUsers.map((u) => u.handle) : undefined,
+        listenerId: consultType === "PRIVATE" ? listenerId : undefined,
       });
-
 
       // Navigate immediately for instant UX (0ms latency!)
       router.push(`/main/chat/${localSession.id}`);
@@ -329,7 +151,7 @@ function NewChatPage() {
       submittingRef.current = false;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inputValue, isLoading, consultType, isAnonymous, allowAnonymousResponses, targetUsers, router]);
+  }, [inputValue, isLoading, consultType, isAnonymous, allowAnonymousResponses, targetUsers, listenerId, router]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -642,7 +464,31 @@ function NewChatPage() {
         </div>
       </div>
 
-      <p className="hidden xl:block text-xs text-center text-base-content/40 mt-2">
+      {/* 話す相手（AI 相談のときだけ）。行の高さは固定して、種類を切り替えても動かないようにする */}
+      <div className={`flex items-center justify-between gap-2 mt-2 h-6 text-xs text-base-content/50 ${consultType === "PRIVATE" ? "" : "invisible"}`}>
+        <label className="flex items-center gap-1 min-w-0">
+          <span className="shrink-0">話す相手</span>
+          <select
+            className="select select-ghost select-xs min-w-0"
+            value={listenerId ?? ""}
+            onChange={(e) => setPickedListenerId(e.target.value || null)}
+            disabled={isLoading}
+          >
+            <option value="">おまかせ</option>
+            {PRESET_LISTENERS.map((l) => (
+              <option key={l.id} value={l.id}>{l.name}</option>
+            ))}
+            {listeners?.custom.map((c) => (
+              <option key={c.id} value={c.id}>{c.name || "名前のない聞き手"}</option>
+            ))}
+          </select>
+        </label>
+        <Link href="/main/listeners" className="shrink-0 hover:text-base-content/80 hover:underline">
+          聞き手を探す・作る
+        </Link>
+      </div>
+
+      <p className="text-xs text-center text-base-content/40 mt-2">
         Shift + Enter で改行
       </p>
     </>
@@ -658,6 +504,8 @@ function NewChatPage() {
     userSearchResults,
     isSearching,
     recentUsers,
+    listenerId,
+    listeners,
     handleSubmit,
     handleKeyDown,
     addTargetUser,
@@ -683,7 +531,6 @@ function NewChatPage() {
           <p className="text-base-content/50 text-lg text-center mb-6">
             今日はどうしましたか？
           </p>
-          <ListenerEntrance />
           {inputForm}
           {crisisLink}
           {error && (
@@ -703,9 +550,6 @@ function NewChatPage() {
           <p className="text-base-content/50 text-lg text-center">
             今日はどうしましたか？
           </p>
-          <div className="mt-6">
-            <ListenerEntrance />
-          </div>
         </div>
         <div className="p-4 pt-0">
           <div className="max-w-2xl mx-auto">

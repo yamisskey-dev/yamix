@@ -309,7 +309,7 @@ export interface ChatSession {
   category: string | null;        // Phase 2用: カテゴリ
   crisisCount?: number;           // 危機検出回数（3回で自動非公開化）
   targetCount?: number;           // 指名相談の対象ユーザー数
-  listenerId?: string | null;     // 聞き手の部屋なら聞き手の ID
+  listenerId?: string | null;     // この相談で話す AI（聞き手）の ID
   createdAt: Date;
   updatedAt: Date;
 }
@@ -462,12 +462,28 @@ export interface UserStats {
 }
 
 // ============================================
-// 聞き手の部屋
+// 聞き手（AI のカスタムプロンプト）
 // ============================================
-export interface RoomsResponse {
-  /** いま選んでいる聞き手（未選択なら null） */
-  listenerId: string | null;
-  rooms: { id: string; listenerId: string; updatedAt: string }[];
+export interface ListenersResponse {
+  /** 既定の聞き手（相談で指定しないときに使う。なければ null） */
+  defaultListenerId: string | null;
+  /** 自分で作った聞き手 */
+  custom: import("@/lib/custom-listener").CustomListenerEntry[];
+}
+
+/** みんなの聞き手（共有された自作の聞き手） */
+export interface SharedListener {
+  id: string;
+  name: string;
+  description: string;
+  /** カスタムプロンプト（自由記述）の全文 */
+  prompt: string;
+  importCount: number;
+  /** 通報で一覧から外れている（作者本人にだけ見える） */
+  isHidden: boolean;
+  isMine: boolean;
+  authorHandle: string;
+  createdAt: string;
 }
 
 /** 今日のげんき（数字は画面に出さず、ゲージで見せる） */
