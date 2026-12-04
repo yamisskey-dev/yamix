@@ -97,7 +97,7 @@ function ListenerHome() {
                 <p className="text-sm text-base-content/60 mt-1">{listener.profile}</p>
                 {listener.id === CUSTOM_LISTENER_ID && (
                   <p className="text-xs text-base-content/50 mt-1">
-                    設定は「設定」のカスタムプロンプトに書きます。
+                    名前や口調は「設定」の「うちの子を作る」で決めます。
                   </p>
                 )}
                 <div className="card-actions justify-end mt-2">
