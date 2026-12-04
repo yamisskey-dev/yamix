@@ -106,11 +106,11 @@ function PhoneChatCard({ consultation }: { consultation: TimelineConsultation })
                     ) : (
                       <div className="bg-base-content/10 flex items-center justify-center w-full h-full overflow-hidden">
                         <Image
-                          src="/yamii.svg"
-                          alt="Yamii"
+                          src="/yamix-logo.svg"
+                          alt="Yamix"
                           width={20}
                           height={20}
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-contain p-[10%]"
                         />
                       </div>
                     )}

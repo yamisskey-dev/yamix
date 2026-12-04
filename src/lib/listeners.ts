@@ -82,7 +82,7 @@ export const CUSTOM_LISTENER: Listener = {
   id: CUSTOM_LISTENER_ID,
   name: "うちの子",
   theme: "light",
-  avatar: "/listeners/custom.svg",
+  avatar: "/yamix-logo.svg",
   tagline: "名前も口調も、自分で決める。",
   profile: "自分で作るプロンプト。設定はあとからいつでも変えられる。",
   greetings: {

@@ -267,12 +267,12 @@ export const CrisisAlert = memo(function CrisisAlert({ onClose, onSnooze }: Cris
       <div className="chat-image avatar">
         <div className="w-8 h-8 rounded-full overflow-hidden ring-2 ring-warning/30">
           <Image
-            src="/yamii.svg"
-            alt="Yamii"
+            src="/yamix-logo.svg"
+            alt="Yamix"
             width={32}
             height={32}
             priority
-            className="w-full h-full object-cover"
+            className="w-full h-full object-contain p-[10%]"
           />
         </div>
       </div>
