@@ -78,6 +78,8 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: yamii/uv.lock
+          # yamii の本番イメージ（python:3.11-slim）と同じ版。指定しないと uv が最新の Python を選び、依存のビルドに失敗する
+          python-version: "3.11"
 
       - name: Run yamii tests
         working-directory: yamii
