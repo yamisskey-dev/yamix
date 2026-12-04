@@ -336,11 +336,7 @@ export function Sidebar({ user, onClose, unreadNotificationCount = 0, isCollapse
 
           {/* Chat Session List - Scrollable (includes bookmarks) */}
           <div className="flex-1 overflow-y-auto min-h-0 px-3">
-            {onGuestAction ? (
-              <p className="px-3 py-2 text-xs text-base-content/40">ログインすると、相談の履歴がここに出ます</p>
-            ) : (
-              <ChatSessionList onSessionSelect={onClose} searchQuery={searchQuery} />
-            )}
+            {!onGuestAction && <ChatSessionList onSessionSelect={onClose} searchQuery={searchQuery} />}
           </div>
 
           {/* Bottom Section */}
