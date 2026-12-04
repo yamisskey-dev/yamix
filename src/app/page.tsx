@@ -1,6 +1,5 @@
 "use client";
 
-import { PRESET_LISTENERS } from "@/lib/listeners";
 import { PENDING_FIRST_MESSAGE_KEY } from "@/lib/pending-first-message";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -31,14 +30,6 @@ function convertHost(urlOrHostOrHandle: string): string {
 }
 
 const DEFAULT_SERVER = "yami.ski";
-
-// 固定の試し会話（LLM は使わない）
-const SAMPLE_CONVERSATION: { from: "you" | "listener"; text: string }[] = [
-  { from: "you", text: "今日、なんもできなかった" },
-  { from: "listener", text: "なんもできない日、あるよね。ごはんは食べた？" },
-  { from: "you", text: "カップ麺だけ" },
-  { from: "listener", text: "食べてるじゃん。それ、できたことに数えていいよ" },
-];
 
 export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
@@ -178,28 +169,11 @@ export default function LoginPage() {
             <img src="/yamix-logo.svg" alt="Yamix" width={96} height={96} className="w-24 h-24" />
           </h1>
           <span className="font-thin tracking-wider text-base desktop:text-lg">
-            昨日の話、覚えてるよ。
+            Misskeyで使える人生相談サイト
           </span>
         </div>
 
-        {/* 聞き手と、固定の試し会話（LLM は使わない） */}
         <div className="w-full max-w-md mb-4 space-y-2">
-          <div className="flex justify-center gap-6">
-            {PRESET_LISTENERS.map((l) => (
-              <div key={l.id} className="flex flex-col items-center text-center w-36">
-                <img src={l.avatar} alt={l.name} width={64} height={64} className="w-16 h-16 rounded-full" />
-                <span className="text-sm font-medium mt-1">{l.name}</span>
-                <span className="text-xs text-base-content/60">{l.tagline}</span>
-              </div>
-            ))}
-          </div>
-          <div className="rounded-lg bg-base-200/70 p-3 text-sm space-y-1">
-            {SAMPLE_CONVERSATION.map((line, i) => (
-              <p key={i} className={line.from === "you" ? "text-right text-base-content/70" : ""}>
-                {line.from === "you" ? line.text : `${PRESET_LISTENERS[0].name}「${line.text}」`}
-              </p>
-            ))}
-          </div>
           <textarea
             className="textarea w-full text-sm"
             rows={2}
