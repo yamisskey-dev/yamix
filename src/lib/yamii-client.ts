@@ -94,23 +94,25 @@ export class YamiiClient {
     throw lastError;
   }
 
+  /**
+   * 他人のセッションへの回答（@yamii での回答）に使う。
+   * 回答者本人の情報（設定文、聞き手、会話の要約、名前）は型として受け取らず、送らない。
+   * 本人の部屋での応答は sendCounselingMessageStream を使う。
+   */
   async sendCounselingMessage(
     message: string,
     userId: string,
     options?: {
-      userName?: string;
       sessionId?: string;
       conversationHistory?: ConversationMessage[];
-      useCustomPrompt?: boolean;
     }
   ): Promise<CounselingResponse> {
-    const body: CounselingRequest & { use_custom_prompt?: boolean } = {
+    const body: CounselingRequest & { use_custom_prompt: false } = {
       message,
       user_id: userId,
-      user_name: options?.userName,
       session_id: options?.sessionId,
       conversation_history: options?.conversationHistory,
-      use_custom_prompt: options?.useCustomPrompt,
+      use_custom_prompt: false,
     };
 
     // LLM 生成を含み、再試行すると費用が二重にかかるためリトライしない

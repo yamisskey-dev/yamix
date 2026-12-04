@@ -143,9 +143,8 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
           payload.userId,
           {
             sessionId: id,
+            // 他人のセッションに、回答者の設定は持ち込まない（クライアントの型で送れない）
             conversationHistory: existingMessages,
-            // 他人のセッションに、回答者の設定（カスタムプロンプト）を持ち込まない
-            useCustomPrompt: false,
           }
         );
       } catch (error) {
