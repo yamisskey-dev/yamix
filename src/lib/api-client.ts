@@ -172,9 +172,6 @@ export const authApi = {
     return api.delete("/api/auth/me");
   },
 
-  async misskeyLogin(server: string): Promise<{ url: string }> {
-    return api.post("/api/auth/misskey-login", { host: server });
-  },
 };
 
 /**

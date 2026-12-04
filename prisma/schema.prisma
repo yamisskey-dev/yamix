@@ -31,7 +31,7 @@ model User {
   handle    String   @unique // @username@instance.tld
   account   String   // username only
   hostName  String   // instance hostname
-  token     String   // Encrypted access token
+  token     String?  // 以前の認証方式の名残（MiAuth ではトークンを保存しない）
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

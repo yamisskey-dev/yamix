@@ -1,110 +1,32 @@
 "use client";
 
 import { Sidebar } from "@/components/Sidebar";
+import { LoginDialog } from "@/components/LoginDialog";
 import { PENDING_FIRST_MESSAGE_KEY } from "@/lib/pending-first-message";
+import { loginErrorMessage } from "@/lib/misskey-host";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { useForm, SubmitHandler } from "react-hook-form";
-import { Modal } from "@/components/Modal";
+import { useEffect, useState } from "react";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 
-interface FormValue {
-  address: string;
-}
-
-function convertHost(urlOrHostOrHandle: string): string {
-  // Handle URL format (https://example.com/)
-  const urlRegex = /\/\/([^/@\s]+)(:[0-9]{1,5})?\/?/;
-  const matchedHostFromUrl = urlOrHostOrHandle.match(urlRegex)?.[1];
-
-  // Handle handle format (@user@example.com)
-  const handleRegex = /@([^@\s]+)$/;
-  const matchedHostFromHandle = urlOrHostOrHandle.match(handleRegex)?.[1];
-
-  if (matchedHostFromUrl) {
-    return matchedHostFromUrl.toLowerCase();
-  } else if (matchedHostFromHandle) {
-    return matchedHostFromHandle.toLowerCase();
-  }
-
-  return urlOrHostOrHandle.toLowerCase().trim();
-}
-
-const DEFAULT_SERVER = "yami.ski";
-
-export default function LoginPage() {
-  const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string>();
+export default function LandingPage() {
   const [checkingAuth, setCheckingAuth] = useState(true);
-  const errorModalRef = useRef<HTMLDialogElement>(null);
   const router = useRouter();
-
-  const {
-    register,
-    formState: { errors },
-    handleSubmit,
-    setValue,
-  } = useForm<FormValue>({ defaultValues: { address: "" } });
-
-  // Check if already logged in
-  useEffect(() => {
-    const checkAuth = async () => {
-      try {
-        const res = await fetch("/api/auth/me");
-        if (res.ok) {
-          router.replace("/main");
-          return;
-        }
-      } catch {
-        // Not logged in
-      }
-      setCheckingAuth(false);
-    };
-
-    // Restore last used server
-    const lastServer = localStorage.getItem("yamix_server");
-    if (lastServer) {
-      setValue("address", lastServer);
-    }
-
-    checkAuth();
-  }, [router, setValue]);
-
   const [firstMessage, setFirstMessage] = useState("");
-  const [showLogin, setShowLogin] = useState(false);
+  // Misskey から失敗で戻ってきたとき（?error=）は、理由を添えてログインを開く
+  const [loginError] = useState(() =>
+    typeof window === "undefined" ? null : loginErrorMessage(new URLSearchParams(window.location.search).get("error"))
+  );
+  const [showLogin, setShowLogin] = useState(loginError !== null);
 
-  const onSubmit: SubmitHandler<FormValue> = (data) => login(convertHost(data.address));
-
-  const login = async (host: string) => {
-    setIsLoading(true);
-    localStorage.setItem("yamix_server", host);
-    // ここで書いた 1 通は、ログイン後に相談の入力欄へ引き継ぐ
-    if (firstMessage.trim()) {
-      sessionStorage.setItem(PENDING_FIRST_MESSAGE_KEY, firstMessage.trim());
-    }
-
-    try {
-      const res = await fetch("/api/auth/misskey-login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ host }),
-      });
-
-      if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.error || "Login failed");
-      }
-
-      const authSession = await res.json();
-
-      // Redirect to Misskey auth page
-      window.location.assign(authSession.url);
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Login failed");
-      errorModalRef.current?.showModal();
-      setIsLoading(false);
-    }
-  };
+  // すでにログインしていれば、ホームへ
+  useEffect(() => {
+    fetch("/api/auth/me")
+      .then((res) => {
+        if (res.ok) router.replace("/main");
+        else setCheckingAuth(false);
+      })
+      .catch(() => setCheckingAuth(false));
+  }, [router]);
 
   if (checkingAuth) {
     return (
@@ -182,77 +104,15 @@ export default function LoginPage() {
       </main>
 
       {showLogin && (
-        <div className="modal modal-open" role="dialog" aria-modal="true" aria-labelledby="login-title">
-          <div className="modal-box shadow-soft glass-card-enhanced border border-base-content/10 space-y-3">
-            <h3 id="login-title" className="font-bold text-base">ログイン</h3>
-            <p className="text-xs text-base-content/60">
-              Misskey のアカウントでログインします。
-              {firstMessage.trim() && "書いた内容は、ログインのあと入力欄に引き継がれます。"}
-            </p>
-            <button
-              type="button"
-              className={`btn w-full ${isLoading ? "btn-disabled" : "btn-primary"}`}
-              onClick={() => void login(DEFAULT_SERVER)}
-              disabled={isLoading}
-            >
-              {isLoading ? <LoadingSpinner size="xs" inline /> : <span>{DEFAULT_SERVER} でログイン</span>}
-            </button>
-
-            <details>
-              <summary className="cursor-pointer text-xs text-base-content/50 hover:text-base-content/80">
-                ほかの Misskey サーバーでログイン
-              </summary>
-              <form className="flex gap-2 mt-2" onSubmit={(e) => void handleSubmit(onSubmit)(e)}>
-                <input
-                  id="serverNameInput"
-                  {...register("address", {
-                    pattern: /\./,
-                    required: "required",
-                  })}
-                  placeholder="misskey.example"
-                  className="w-full input input-sm"
-                  disabled={isLoading}
-                  autoComplete="url"
-                />
-                <button type="submit" className="btn btn-sm" disabled={isLoading}>
-                  ログイン
-                </button>
-              </form>
-              {errors.address && (
-                <p className="text-xs text-error mt-1">
-                  {errors.address.type === "pattern" ? "有効なサーバーアドレスを入力してください" : "サーバーアドレスを入力してください"}
-                </p>
-              )}
-            </details>
-
-            <p className="text-xs text-base-content/50">
-              話した内容は保存され、応答のために AI に送られます。
-              <a
-                href="https://github.com/yamisskey-dev/yamix"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="link ml-1"
-              >
-                ソースコード
-              </a>
-            </p>
-            <div className="modal-action mt-0">
-              <button type="button" className="btn btn-sm" onClick={() => setShowLogin(false)} disabled={isLoading}>
-                閉じる
-              </button>
-            </div>
-          </div>
-          <div className="modal-backdrop backdrop-blur-medium bg-black/50" onClick={() => setShowLogin(false)} aria-hidden="true" />
-        </div>
+        <LoginDialog
+          initialError={loginError}
+          onBeforeRedirect={() => {
+            // ここで書いた 1 通は、ログイン後に相談の入力欄へ引き継ぐ
+            if (firstMessage.trim()) sessionStorage.setItem(PENDING_FIRST_MESSAGE_KEY, firstMessage.trim());
+          }}
+          onClose={() => setShowLogin(false)}
+        />
       )}
-
-      {/* Error Modal */}
-      <Modal
-        ref={errorModalRef}
-        title="エラー"
-        body={errorMessage || "ログインに失敗しました"}
-        buttonText="OK"
-      />
     </div>
   );
 }
