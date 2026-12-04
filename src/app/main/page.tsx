@@ -14,11 +14,63 @@ import { useToastActions } from "@/components/Toast";
 const LoadingSpinner = lazy(() => import("@/components/LoadingSpinner").then(mod => ({ default: mod.LoadingSpinner })));
 
 export default function HomePage() {
-  if (HUMAN_CONSULT_ENABLED) return <NewChatPage />;
   return (
     <Suspense fallback={null}>
-      <ListenerHome />
+      <HomeSwitch />
     </Suspense>
+  );
+}
+
+// 既定は以前のホーム（相談フォーム）に聞き手の入口を足したもの。
+// ?choose=1 と、人間相談を隠す構成では、聞き手を選ぶ画面を出す
+function HomeSwitch() {
+  const choosing = useSearchParams().get("choose") === "1";
+  return HUMAN_CONSULT_ENABLED && !choosing ? <NewChatPage /> : <ListenerHome />;
+}
+
+/** 以前のホームに足す、聞き手の部屋への入口 */
+function ListenerEntrance() {
+  const router = useRouter();
+  const toast = useToastActions();
+  const { mutate } = useRooms();
+  const [selectingId, setSelectingId] = useState<string | null>(null);
+
+  const enterRoom = async (listenerId: string) => {
+    setSelectingId(listenerId);
+    try {
+      const { sessionId } = await roomApi.selectListener(listenerId);
+      mutate();
+      router.push(`/main/chat/${sessionId}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "部屋を開けませんでした");
+      setSelectingId(null);
+    }
+  };
+
+  return (
+    <div className="mb-4 text-center">
+      <p className="text-xs text-base-content/50 mb-2">聞き手と、続きから話す</p>
+      <div className="flex justify-center gap-4">
+        {ALL_LISTENERS.map((listener) => (
+          <button
+            key={listener.id}
+            className="flex flex-col items-center gap-1 text-xs text-base-content/70 hover:text-primary transition-colors"
+            onClick={() => enterRoom(listener.id)}
+            disabled={selectingId !== null}
+            title={listener.tagline}
+          >
+            <Image
+              src={listener.avatar}
+              alt=""
+              width={48}
+              height={48}
+              className={`w-12 h-12 rounded-full bg-base-300 ${selectingId === listener.id ? "opacity-50" : ""}`}
+            />
+            {listener.name}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -631,6 +683,7 @@ function NewChatPage() {
           <p className="text-base-content/50 text-lg text-center mb-6">
             今日はどうしましたか？
           </p>
+          <ListenerEntrance />
           {inputForm}
           {crisisLink}
           {error && (
@@ -650,6 +703,9 @@ function NewChatPage() {
           <p className="text-base-content/50 text-lg text-center">
             今日はどうしましたか？
           </p>
+          <div className="mt-6">
+            <ListenerEntrance />
+          </div>
         </div>
         <div className="p-4 pt-0">
           <div className="max-w-2xl mx-auto">

@@ -336,7 +336,22 @@ export function Sidebar({ user, onClose, unreadNotificationCount = 0, isCollapse
           {/* Chat Session List - Scrollable (includes bookmarks) */}
           <div className="flex-1 overflow-y-auto min-h-0 px-3">
             {HUMAN_CONSULT_ENABLED ? (
-              <ChatSessionList onSessionSelect={onClose} searchQuery={searchQuery} />
+              <>
+                <div className="px-3 pb-1 text-xs font-medium text-base-content/50">聞き手の部屋</div>
+                {roomList}
+                <Link
+                  href="/main?choose=1"
+                  onClick={onClose}
+                  className="block px-3 py-2 text-xs text-base-content/50 hover:text-primary transition-colors"
+                >
+                  聞き手を選ぶ
+                </Link>
+                <ChatSessionList
+                  onSessionSelect={onClose}
+                  searchQuery={searchQuery}
+                  excludeIds={rooms.map((r) => r.id)}
+                />
+              </>
             ) : (
               <>
                 <div className="px-3 pb-1 text-xs font-medium text-base-content/50">聞き手の部屋</div>
@@ -439,7 +454,7 @@ export function Sidebar({ user, onClose, unreadNotificationCount = 0, isCollapse
       {/* Collapsed state: New chat button at bottom */}
       {isCollapsed && (
         <div className="mt-auto pt-3 pb-3">
-          {!HUMAN_CONSULT_ENABLED && <div className="mb-2 flex flex-col gap-1">{roomList}</div>}
+          <div className="mb-2 flex flex-col gap-1">{roomList}</div>
           {HUMAN_CONSULT_ENABLED && (
           <div className="mb-2">
             <button

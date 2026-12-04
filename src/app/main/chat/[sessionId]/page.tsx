@@ -151,7 +151,7 @@ export default function ChatSessionPage({ params }: PageProps) {
       ? getListener(sessionInfo.listenerId)
       : undefined;
   const aiAvatar = listener ? { src: listener.avatar, name: listener.name } : undefined;
-  // これまでの相談（聞き手のいない PRIVATE）は読むだけ
+  // 人間相談を隠す構成のときだけ、聞き手のいない PRIVATE は読むだけにする
   const isReadOnly =
     !HUMAN_CONSULT_ENABLED &&
     !isLocalSession &&

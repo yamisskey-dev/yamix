@@ -473,14 +473,6 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: "Not authorized" }, { status: 403 });
     }
 
-    // これまでの相談（聞き手の部屋になる前の PRIVATE セッション）は読み取り専用
-    if (session.consultType === "PRIVATE" && !session.listenerId) {
-      return NextResponse.json(
-        { error: "これまでの相談は読み取り専用です。聞き手の部屋で続きを話せます。" },
-        { status: 403 }
-      );
-    }
-
     const isFirstMessage = session._count.messages === 0;
     const existingMessages = session.messages.reverse().map((m: PrismaMessage) => ({
       role: m.role === "USER" ? "user" : "assistant",
@@ -564,10 +556,13 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       // 聞き手の設定文と本人のカスタムプロンプトを載せるのは、聞き手の部屋
       // （PRIVATE の本人セッション）で、危機フラグが立っていないときだけ
       // 免除中は危機対応に固定し、聞き手の口調も自作の設定も使わない
-      const { persona, useCustomPrompt } = resolveListenerContext(
-        session.consultType === "PRIVATE" ? session.listenerId : null,
-        exempt || (await isCrisisFlagActive(payload.userId))
-      );
+      const crisisFlagActive = exempt || (await isCrisisFlagActive(payload.userId));
+      const isOwnPrivate = session.consultType === "PRIVATE";
+      const { persona, useCustomPrompt } =
+        isOwnPrivate && !session.listenerId
+          ? // 聞き手のいない AI 相談（以前からの形）: 以前どおり本人の設定を使う
+            { persona: undefined, useCustomPrompt: !crisisFlagActive }
+          : resolveListenerContext(isOwnPrivate ? session.listenerId : null, crisisFlagActive);
 
       // うちの子の設定文は Yamix の DB（暗号化）から読んで、この応答にだけ渡す
       const customPrompt = useCustomPrompt
