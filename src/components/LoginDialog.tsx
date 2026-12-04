@@ -204,20 +204,6 @@ export function LoginDialog({ initialError, onBeforeRedirect, onClose }: Props) 
           </button>
         </form>
 
-        <p className="text-xs text-base-content/50 text-center mt-6 leading-relaxed">
-          Yamix が受け取るのは、アカウント名・表示名・アイコンだけです。投稿や閲覧の権限は求めません。
-          話した内容は保存され、応答のために AI に送られます。
-        </p>
-        <p className="text-xs text-center mt-2">
-          <a
-            href="https://github.com/yamisskey-dev/yamix"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="link text-base-content/50"
-          >
-            ソースコード
-          </a>
-        </p>
       </div>
       <div className="modal-backdrop backdrop-blur-medium bg-black/50" onClick={onClose} aria-hidden="true" />
     </div>

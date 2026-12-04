@@ -221,14 +221,14 @@ export default function NewChatPage() {
       </div>
 
       {/* Input box */}
-      <div className="bg-base-200/50 rounded-2xl border border-base-300/50">
+      <div className="bg-base-200/60 rounded-[28px] border border-base-300/50 shadow-sm">
         {/* Textarea */}
         <textarea
           ref={textareaRef}
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
           placeholder="相談してみましょう"
-          className="w-full resize-none min-h-[5rem] px-4 pt-4 pb-2 bg-transparent border-0 outline-hidden focus:outline-hidden focus:ring-0 focus:border-0"
+          className="w-full resize-none min-h-[3.5rem] px-5 pt-4 pb-2 bg-transparent border-0 outline-hidden focus:outline-hidden focus:ring-0 focus:border-0"
           rows={1}
           onKeyDown={handleKeyDown}
           disabled={isLoading}
@@ -531,12 +531,10 @@ export default function NewChatPage() {
   return (
     <div className="flex-1 flex flex-col h-full">
       {/* Desktop: centered layout like ChatGPT/Claude */}
-      <div className="hidden xl:flex flex-1 flex-col items-center justify-center p-4">
-        <div className="w-full max-w-2xl">
-          <img src="/yamix-logo.svg" alt="" width={64} height={64} className="w-16 h-16 mx-auto mb-4" />
-          <p className="text-base-content/50 text-lg text-center mb-6">
-            今日はどうしましたか？
-          </p>
+      <div className="hidden xl:flex flex-1 flex-col items-center justify-center px-4 pb-[12vh]">
+        <div className="w-full max-w-3xl">
+          <img src="/yamix-logo.svg" alt="" width={48} height={48} className="w-12 h-12 mx-auto mb-5" />
+          <h1 className="text-[28px] text-center mb-8">今日はどうしましたか？</h1>
           {inputForm}
           {crisisLink}
           {error && (
@@ -553,13 +551,11 @@ export default function NewChatPage() {
       {/* Mobile: greeting at center, input at bottom for easier tapping */}
       <div className="xl:hidden flex-1 flex flex-col">
         <div className="flex-1 flex flex-col items-center justify-center p-4">
-          <img src="/yamix-logo.svg" alt="" width={64} height={64} className="w-16 h-16 mx-auto mb-4" />
-          <p className="text-base-content/50 text-lg text-center">
-            今日はどうしましたか？
-          </p>
+          <img src="/yamix-logo.svg" alt="" width={48} height={48} className="w-12 h-12 mx-auto mb-5" />
+          <h1 className="text-2xl text-center">今日はどうしましたか？</h1>
         </div>
         <div className="p-4 pt-0">
-          <div className="max-w-2xl mx-auto">
+          <div className="max-w-3xl mx-auto">
             {inputForm}
             {crisisLink}
             {error && (

@@ -44,7 +44,7 @@ export default function LandingPage() {
     <div className="h-screen flex">
       {/* ログイン後と同じナビゲーション（未ログインでは、押すとログインを促す） */}
       <aside
-        className="hidden xl:block h-screen w-[280px] shrink-0 border-r border-base-300 bg-base-300/80"
+        className="hidden xl:block h-screen w-[260px] shrink-0 border-r border-base-300 bg-base-300/80"
         role="navigation"
         aria-label="メインナビゲーション"
       >
@@ -52,32 +52,32 @@ export default function LandingPage() {
       </aside>
 
       <main className="flex-1 flex flex-col h-full min-w-0">
-        <header className="flex items-center justify-between p-3">
+        <header className="flex items-center justify-between h-14 px-4">
           <span className="flex items-center gap-2 xl:invisible">
             <img src="/yamix-logo.svg" alt="" width={32} height={32} className="w-8 h-8" />
             <span className="font-bold">Yamix</span>
           </span>
-          <button type="button" className="btn btn-primary btn-sm" onClick={openLogin}>
+          <button type="button" className="btn btn-primary btn-sm rounded-full px-4" onClick={openLogin}>
             ログイン
           </button>
         </header>
 
-        <div className="flex-1 flex flex-col items-center justify-center p-4">
-          <div className="w-full max-w-2xl">
-            <img src="/yamix-logo.svg" alt="" width={64} height={64} className="w-16 h-16 mx-auto mb-4" />
-            <p className="text-base-content/50 text-lg text-center mb-6">今日はどうしましたか？</p>
+        <div className="flex-1 flex flex-col items-center justify-center px-4 pb-[12vh]">
+          <div className="w-full max-w-3xl">
+            <img src="/yamix-logo.svg" alt="" width={48} height={48} className="w-12 h-12 mx-auto mb-5" />
+            <h1 className="text-2xl xl:text-[28px] text-center mb-8">今日はどうしましたか？</h1>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 openLogin();
               }}
             >
-              <div className="bg-base-200/50 rounded-2xl border border-base-300/50">
+              <div className="bg-base-200/60 rounded-[28px] border border-base-300/50 shadow-sm">
                 <textarea
                   value={firstMessage}
                   onChange={(e) => setFirstMessage(e.target.value)}
                   placeholder="相談してみましょう"
-                  className="w-full resize-none min-h-[5rem] px-4 pt-4 pb-2 bg-transparent border-0 outline-hidden focus:outline-hidden focus:ring-0 focus:border-0"
+                  className="w-full resize-none min-h-[3.5rem] px-5 pt-4 pb-2 bg-transparent border-0 outline-hidden focus:outline-hidden focus:ring-0 focus:border-0"
                   rows={1}
                   maxLength={500}
                   onKeyDown={(e) => {
@@ -96,11 +96,11 @@ export default function LandingPage() {
                 </div>
               </div>
             </form>
-            <p className="text-xs text-center text-base-content/40 mt-2">
-              送信するにはログインが必要です。相手は AI で、専門家ではありません。
-            </p>
           </div>
         </div>
+        <p className="text-xs text-center text-base-content/50 px-4 py-3">
+          送信するにはログインが必要です。相手は AI で、専門家ではありません。
+        </p>
       </main>
 
       {showLogin && (
