@@ -129,4 +129,35 @@ describe("YamiiClient", () => {
       ).rejects.toThrow();
     });
   });
+
+  describe("Phase 0", () => {
+    it("detectCrisis は応答を生成しない検出専用の口を呼ぶ", async () => {
+      const fetchMock = vi.fn().mockResolvedValue(okJson({ is_crisis: true }));
+      vi.stubGlobal("fetch", fetchMock);
+
+      const client = new YamiiClient("http://yamii.test", "key", { retryDelaysMs: [] });
+      const result = await client.detectCrisis("うん", ["もう死にたい"]);
+
+      expect(result).toBe(true);
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(url).toBe("http://yamii.test/v1/counseling/detect-crisis");
+      expect(JSON.parse(init.body)).toEqual({
+        message: "うん",
+        recent_user_messages: ["もう死にたい"],
+      });
+    });
+
+    it("useCustomPrompt: false を use_custom_prompt として渡す", async () => {
+      const fetchMock = vi.fn().mockResolvedValue(okJson({}));
+      vi.stubGlobal("fetch", fetchMock);
+
+      const client = new YamiiClient("http://yamii.test", "key", { retryDelaysMs: [] });
+      await client.sendCounselingMessage("こんにちは", "u1", { useCustomPrompt: false });
+      await client.sendCounselingMessageStream("こんにちは", "u1", { useCustomPrompt: false });
+
+      for (const [, init] of fetchMock.mock.calls) {
+        expect(JSON.parse(init.body).use_custom_prompt).toBe(false);
+      }
+    });
+  });
 });

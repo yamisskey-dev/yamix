@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { RedisService } from "@/lib/redis";
 import { logger } from "@/lib/logger";
 import { createJWT, createTokenCookie } from "@/lib/jwt";
-import { TOKEN_ECONOMY } from "@/types";
+import { getEconomyConfig } from "@/lib/economy";
 import { parseJsonBody, ErrorResponses } from "@/lib/api-helpers";
 import { validateExternalHost } from "@/lib/ssrf-protection";
 
@@ -121,6 +121,7 @@ export async function POST(req: NextRequest) {
     // Create user handle
     const handle = `@${misskeyUser.username}@${host}`;
     const now = new Date();
+    const { initialBalance } = await getEconomyConfig();
 
     const result = await prisma.$transaction(async (tx) => {
       const user = await tx.user.upsert({
@@ -158,7 +159,7 @@ export async function POST(req: NextRequest) {
         wallet = await tx.wallet.create({
           data: {
             address: generateAddress(),
-            balance: TOKEN_ECONOMY.INITIAL_BALANCE,
+            balance: initialBalance,
             walletType: "HUMAN",
             userId: user.id,
           },

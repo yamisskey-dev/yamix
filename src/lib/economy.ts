@@ -3,8 +3,57 @@
  * 詳細: docs/TOKEN_ECONOMY.md
  */
 
+import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 import { TOKEN_ECONOMY } from "@/types";
+
+// ============================================
+// 日付の境界
+// ============================================
+
+const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * 経済上の「今日」の始まり（JST 0 時）
+ * サーバーの TZ に依存させない。付与・減衰・報酬上限で同じ境界を使う。
+ */
+export function startOfEconomyDay(now: Date = new Date()): Date {
+  const jst = now.getTime() + JST_OFFSET_MS;
+  return new Date(jst - (jst % DAY_MS) - JST_OFFSET_MS);
+}
+
+// ============================================
+// YAMI の消費
+// ============================================
+
+export class InsufficientYamiError extends Error {
+  constructor() {
+    super("Insufficient YAMI");
+    this.name = "InsufficientYamiError";
+  }
+}
+
+/**
+ * YAMI を消費する。残高が足りるときだけ減る条件付き更新なので、
+ * 同時送信でも残高は負にならない（YAMI を上限として機能させる）。
+ */
+export async function spendYami(
+  tx: Prisma.TransactionClient,
+  walletId: string,
+  amount: number,
+  txType: "CONSULT_AI" | "CONSULT_HUMAN" | "RESPONSE_COST"
+): Promise<void> {
+  const { count } = await tx.wallet.updateMany({
+    where: { id: walletId, balance: { gte: amount } },
+    data: { balance: { decrement: amount } },
+  });
+  if (count === 0) throw new InsufficientYamiError();
+
+  await tx.transaction.create({
+    data: { senderId: walletId, amount: -amount, txType },
+  });
+}
 
 // ============================================
 // 経済パラメータの取得
@@ -19,6 +68,9 @@ interface EconomyConfig {
   dailyRewardCap: number;
   initialBalance: number;
   maxBalance: number;
+  privateConsultCost: number;
+  publicConsultCost: number;
+  directedConsultCost: number;
 }
 
 /**
@@ -46,6 +98,12 @@ export async function getEconomyConfig(): Promise<EconomyConfig> {
       configMap.get("INITIAL_BALANCE") ?? TOKEN_ECONOMY.INITIAL_BALANCE,
     maxBalance:
       configMap.get("MAX_BALANCE") ?? TOKEN_ECONOMY.MAX_BALANCE,
+    privateConsultCost:
+      configMap.get("PRIVATE_CONSULT_COST") ?? TOKEN_ECONOMY.PRIVATE_CONSULT_COST,
+    publicConsultCost:
+      configMap.get("PUBLIC_CONSULT_COST") ?? TOKEN_ECONOMY.PUBLIC_CONSULT_COST,
+    directedConsultCost:
+      configMap.get("DIRECTED_CONSULT_COST") ?? TOKEN_ECONOMY.DIRECTED_CONSULT_COST,
   };
 }
 
@@ -94,8 +152,7 @@ export async function applyDailyGrant(walletId: string): Promise<GrantResult> {
     };
   }
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const today = startOfEconomyDay();
 
   if (wallet.lastDailyGrantAt && wallet.lastDailyGrantAt >= today) {
     return {
@@ -183,8 +240,7 @@ export async function applyDecay(walletId: string): Promise<DecayResult> {
     };
   }
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const today = startOfEconomyDay();
 
   if (wallet.lastDecayAt && wallet.lastDecayAt >= today) {
     return {
@@ -278,8 +334,7 @@ export async function processDailyEconomy(
  * 今日すでに獲得した報酬額を取得
  */
 export async function getTodayRewardEarned(walletId: string): Promise<number> {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const today = startOfEconomyDay();
 
   const result = await prisma.transaction.aggregate({
     where: {

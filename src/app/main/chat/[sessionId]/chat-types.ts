@@ -110,7 +110,6 @@ export function transformMessage(
  * 危機アラートのチェックと表示
  */
 export function checkCrisisAlert(isCrisis: boolean | undefined): boolean {
-  if (!isCrisis) return false;
-  const disabled = localStorage.getItem("yamix_crisis_alert_disabled");
-  return !disabled;
+  // 危機を検出した直後は、「しばらく表示しない」を選んでいても必ず出す
+  return Boolean(isCrisis);
 }

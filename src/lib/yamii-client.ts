@@ -101,17 +101,19 @@ export class YamiiClient {
       userName?: string;
       sessionId?: string;
       conversationHistory?: ConversationMessage[];
+      useCustomPrompt?: boolean;
     }
   ): Promise<CounselingResponse> {
-    const body: CounselingRequest = {
+    const body: CounselingRequest & { use_custom_prompt?: boolean } = {
       message,
       user_id: userId,
       user_name: options?.userName,
       session_id: options?.sessionId,
       conversation_history: options?.conversationHistory,
+      use_custom_prompt: options?.useCustomPrompt,
     };
 
-    // LLM 生成を含み非冪等（ユーザー状態が更新される）ためリトライしない
+    // LLM 生成を含み、再試行すると費用が二重にかかるためリトライしない
     return this.request<CounselingResponse>(
       "/v1/counseling",
       {
@@ -130,16 +132,18 @@ export class YamiiClient {
       sessionId?: string;
       conversationHistory?: ConversationMessage[];
       contextSummary?: string;
+      useCustomPrompt?: boolean;
     }
   ): Promise<Response> {
-    // context_summary は yamii 側で追加済みだが生成型が未更新のため交差型で補う
-    const body: CounselingRequest & { context_summary?: string } = {
+    // context_summary / use_custom_prompt は yamii 側で追加済みだが生成型が未更新のため交差型で補う
+    const body: CounselingRequest & { context_summary?: string; use_custom_prompt?: boolean } = {
       message,
       user_id: userId,
       user_name: options?.userName,
       session_id: options?.sessionId,
       conversation_history: options?.conversationHistory,
       context_summary: options?.contextSummary,
+      use_custom_prompt: options?.useCustomPrompt,
     };
 
     const headers: Record<string, string> = {
@@ -171,6 +175,22 @@ export class YamiiClient {
     }
 
     return response;
+  }
+
+  /**
+   * 危機検出だけを行う（応答は生成しない）
+   * 失敗時は例外を投げる。呼び出し側でキーワードのフォールバックに倒すこと。
+   */
+  async detectCrisis(message: string, recentUserMessages: string[] = []): Promise<boolean> {
+    const result = await this.request<{ is_crisis: boolean }>(
+      "/v1/counseling/detect-crisis",
+      {
+        method: "POST",
+        body: JSON.stringify({ message, recent_user_messages: recentUserMessages }),
+      },
+      { retryable: true }
+    );
+    return result.is_crisis;
   }
 
   async generateTitle(message: string): Promise<string> {

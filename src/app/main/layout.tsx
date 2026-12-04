@@ -1,5 +1,7 @@
 "use client";
 
+import { clearLocalData } from "@/lib/clear-local-data";
+import { ApiError } from "@/lib/errors";
 import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useState, useCallback, ReactNode } from "react";
 import { Sidebar } from "@/components/Sidebar";
@@ -37,11 +39,21 @@ export default function MainLayout({ children }: { children: ReactNode }) {
   const fetchUser = useCallback(async () => {
     try {
       const userData = await authApi.getMe();
+      // 前回と別のユーザーなら、端末に残っている前の人のデータを消す
+      const lastUserId = localStorage.getItem("yamix_last_user");
+      if (lastUserId && lastUserId !== userData.id) {
+        await clearLocalData();
+      }
+      localStorage.setItem("yamix_last_user", userData.id);
       setUser(userData);
       setLoading(false);
     } catch (error) {
       // 未認証時はログインへ戻す（リダイレクトするので loading は解除しない）
       logger.warn("Failed to fetch user, redirecting to login", {}, error);
+      // 認証切れ・アカウント削除済みのときは端末内データも消す（オフライン時は消さない）
+      if (error instanceof ApiError && (error.statusCode === 401 || error.statusCode === 404)) {
+        await clearLocalData();
+      }
       router.replace("/");
     }
   }, [router]);

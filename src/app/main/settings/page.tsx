@@ -9,6 +9,7 @@ import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { useToast } from "@/components/Toast";
 import { authApi, userApi, yamiiApi, api } from "@/lib/api-client";
 import { clientLogger } from "@/lib/client-logger";
+import { clearLocalData } from "@/lib/clear-local-data";
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -24,6 +25,8 @@ export default function SettingsPage() {
   const successModalRef = useRef<HTMLDialogElement>(null);
   const [successMessage, setSuccessMessage] = useState("");
   const [isDeletingSessions, setIsDeletingSessions] = useState(false);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const deleteAccountModalRef = useRef<HTMLDialogElement>(null);
   const [customPrompt, setCustomPrompt] = useState("");
   const [isSavingPrompt, setIsSavingPrompt] = useState(false);
   const [promptSaved, setPromptSaved] = useState(false);
@@ -155,19 +158,23 @@ export default function SettingsPage() {
 
   const handleLogout = async () => {
     await authApi.logout();
-    localStorage.removeItem("yamix_handle");
-    localStorage.removeItem("yamix_displayName");
-    localStorage.removeItem("yamix_avatarUrl");
-    // SECURITY: Service Worker キャッシュに残る認証済みページ・API レスポンスを削除
+    // SECURITY: 端末に残る相談・キャッシュを消す
     // （共有端末で次のユーザーに前ユーザーのデータが表示されるのを防ぐ）
-    try {
-      if ("caches" in window) {
-        await Promise.all([caches.delete("app-pages"), caches.delete("api-cache")]);
-      }
-    } catch (error) {
-      clientLogger.error("Failed to clear SW caches on logout:", error);
-    }
+    await clearLocalData();
     router.replace("/");
+  };
+
+  const handleDeleteAccount = async () => {
+    setIsDeletingAccount(true);
+    try {
+      await authApi.deleteAccount();
+      await clearLocalData();
+      router.replace("/");
+    } catch (error) {
+      clientLogger.error("Delete account error:", error);
+      toast.error(error instanceof Error ? error.message : "アカウントの削除に失敗しました");
+      setIsDeletingAccount(false);
+    }
   };
 
   if (!user) {
@@ -520,6 +527,12 @@ export default function SettingsPage() {
                 </svg>
                 ログアウト
               </button>
+              <button
+                className="btn btn-outline btn-error btn-sm"
+                onClick={() => deleteAccountModalRef.current?.showModal()}
+              >
+                アカウントを削除
+              </button>
             </div>
           </div>
         </div>
@@ -534,6 +547,17 @@ export default function SettingsPage() {
         confirmText={isDeleting ? "削除中..." : "削除する"}
         cancelText="キャンセル"
         onConfirm={handleDeleteData}
+        confirmButtonClass="btn-error"
+      />
+
+      {/* Delete Account Confirmation Modal */}
+      <ConfirmModal
+        ref={deleteAccountModalRef}
+        title="アカウントを削除"
+        body={`相談、回答、YAMI、設定、AI に渡していたカスタムプロンプトを、サーバーとこの端末から削除します。\nこの操作は取り消せません。\n\n本当に削除しますか？`}
+        confirmText={isDeletingAccount ? "削除中..." : "削除する"}
+        cancelText="キャンセル"
+        onConfirm={handleDeleteAccount}
         confirmButtonClass="btn-error"
       />
 

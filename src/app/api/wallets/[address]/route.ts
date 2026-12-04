@@ -12,6 +12,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
   // SECURITY: 残高は財務情報のため未認証アクセスを許可しない
   const auth = await authenticateRequest(req);
   if ("error" in auth) return auth.error;
+  const { payload } = auth;
 
   const { address } = await params;
 
@@ -37,7 +38,8 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       },
     });
 
-    if (!wallet) {
+    // 残高は本人にしか返さない（他人のアドレスは存在しない扱いにして列挙も防ぐ）
+    if (!wallet || wallet.userId !== payload.userId) {
       return NextResponse.json({ error: "Wallet not found" }, { status: 404 });
     }
 

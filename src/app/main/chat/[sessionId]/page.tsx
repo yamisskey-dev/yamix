@@ -10,6 +10,7 @@ import { clientLogger } from "@/lib/client-logger";
 import { useToastActions } from "@/components/Toast";
 import type { ChatSessionWithMessages } from "@/types";
 import { messageQueue } from "@/lib/message-queue";
+import { snoozeCrisisAlert, isCrisisAlertSnoozed } from "@/lib/crisis-resources";
 import { indexedDB } from "@/lib/indexed-db";
 import { hasMentionYamii } from "@/lib/constants";
 import {
@@ -329,6 +330,8 @@ export default function ChatSessionPage({ params }: PageProps) {
 
         if (!res.ok) {
           const data = await res.json();
+          // AI が止まっているあいだも、窓口だけは静的に出す
+          if (data.llmUnavailable) setShowCrisisAlert(true);
           throw new Error(data.error || "メッセージの送信に失敗しました");
         }
 
@@ -552,6 +555,13 @@ export default function ChatSessionPage({ params }: PageProps) {
     return <ChatSkeleton />;
   }
 
+  // 「しばらく表示しない」が効くのは PRIVATE 以外だけ（本人の PRIVATE 相談では必ず出す）
+  const crisisAlertSnoozed =
+    showCrisisAlert &&
+    sessionInfo != null &&
+    sessionInfo.consultType !== "PRIVATE" &&
+    isCrisisAlertSnoozed();
+
   return (
     <div className="flex-1 flex flex-col h-full">
       {/* Header - Always visible to prevent layout shift */}
@@ -564,13 +574,18 @@ export default function ChatSessionPage({ params }: PageProps) {
       {/* Messages Area */}
       <div className="flex-1 overflow-y-auto p-4 space-y-2">
         <div className="max-w-6xl mx-auto">
-          {showCrisisAlert && (
+          {showCrisisAlert && !crisisAlertSnoozed && (
             <CrisisAlert
               onClose={() => setShowCrisisAlert(false)}
-              onDisable={() => {
-                localStorage.setItem("yamix_crisis_alert_disabled", "true");
-                setShowCrisisAlert(false);
-              }}
+              // 本人の PRIVATE 相談で出た窓口は、先送りさせない
+              onSnooze={
+                sessionInfo?.consultType === "PRIVATE"
+                  ? undefined
+                  : () => {
+                      snoozeCrisisAlert();
+                      setShowCrisisAlert(false);
+                    }
+              }
             />
           )}
 

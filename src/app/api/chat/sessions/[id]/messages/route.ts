@@ -3,7 +3,6 @@ import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { parseSSEJsonStream } from "@/lib/sse-parser";
 import { yamiiClient } from "@/lib/yamii-client";
-import { TOKEN_ECONOMY } from "@/types";
 import type { ConversationMessage } from "@/types";
 import { checkRateLimit, RateLimits } from "@/lib/rate-limit";
 import { sendMessageSchema, validateBody } from "@/lib/validation";
@@ -14,6 +13,11 @@ import type { JWTPayload } from "@/lib/jwt";
 import { authenticateRequest, parseJsonBody, ErrorResponses } from "@/lib/api-helpers";
 import { updateSessionSummaryIfNeeded } from "@/lib/conversation-memory";
 import { QUERY_LIMITS, PrismaMessage, hasMentionYamii, removeMentionYamii } from "@/lib/constants";
+import { getEconomyConfig, processDailyEconomy, spendYami, InsufficientYamiError } from "@/lib/economy";
+import { isCrisisFlagActive } from "@/lib/crisis-flag";
+import { isLlmAvailable, LLM_UNAVAILABLE_BODY } from "@/lib/llm-budget";
+
+const INSUFFICIENT_YAMI_BODY = { error: "YAMIが足りません。明日のBI付与をお待ちください。" };
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -26,7 +30,7 @@ interface SessionData {
   isAnonymous: boolean;
   contextSummary: string | null;
   messages: PrismaMessage[];
-  _count: { targets: number };
+  _count: { targets: number; messages: number };
 }
 
 // ============================================
@@ -51,13 +55,7 @@ async function saveUserMessageAndDeduct(opts: {
     if (!wallet) throw new Error("Wallet not found");
 
     // YAMI消費は環境を問わず必ず行う（NODE_ENV の立て忘れで経済が無効化されるのを防ぐ）
-    await tx.wallet.update({
-      where: { id: wallet.id },
-      data: { balance: { decrement: consultCost } },
-    });
-    await tx.transaction.create({
-      data: { senderId: wallet.id, amount: -consultCost, txType },
-    });
+    await spendYami(tx, wallet.id, consultCost, txType);
 
     // サーバーサイド暗号化を適用
     const content = encryptMessage(userMessage, userId);
@@ -123,8 +121,9 @@ async function handleStreamingResponse(opts: {
   consultCost: number;
   isFirstMessage: boolean;
   generatedTitle: string | null;
+  useCustomPrompt: boolean;
 }): Promise<Response> {
-  const { sessionId, userMessage, payload, session, existingMessages, consultCost, isFirstMessage, generatedTitle } = opts;
+  const { sessionId, userMessage, payload, session, existingMessages, consultCost, isFirstMessage, generatedTitle, useCustomPrompt } = opts;
 
   const messageForYamii = hasMentionYamii(userMessage)
     ? removeMentionYamii(userMessage)
@@ -141,7 +140,7 @@ async function handleStreamingResponse(opts: {
     yamiiStreamResponse = await yamiiClient.sendCounselingMessageStream(
       messageForYamii,
       payload.userId,
-      { sessionId, conversationHistory: existingMessages, contextSummary }
+      { sessionId, conversationHistory: existingMessages, contextSummary, useCustomPrompt }
     );
   } catch (error) {
     logger.error("Yamii API stream error", { sessionId }, error);
@@ -157,17 +156,27 @@ async function handleStreamingResponse(opts: {
   }
 
   // Save user message and deduct cost
-  const { userMsgId } = await saveUserMessageAndDeduct({
-    sessionId,
-    userId: payload.userId,
-    userMessage,
-    consultCost,
-    txType: "CONSULT_AI",
-    isFirstMessage,
-    generatedTitle,
-    isCrisis: false,
-    shouldHide: false,
-  });
+  let userMsgId: string;
+  try {
+    ({ userMsgId } = await saveUserMessageAndDeduct({
+      sessionId,
+      userId: payload.userId,
+      userMessage,
+      consultCost,
+      txType: "CONSULT_AI",
+      isFirstMessage,
+      generatedTitle,
+      isCrisis: false,
+      shouldHide: false,
+    }));
+  } catch (error) {
+    // 接続済みの yamii ストリームは読まずに閉じる（応答を生成させない）
+    await yamiiBody.cancel();
+    if (error instanceof InsufficientYamiError) {
+      return NextResponse.json(INSUFFICIENT_YAMI_BODY, { status: 400 });
+    }
+    throw error;
+  }
 
   await notifyTargetsIfNeeded(session, sessionId, isFirstMessage, payload.sub, false);
 
@@ -305,10 +314,8 @@ async function handleNonStreamingResponse(opts: {
   let moderationCrisis = false;
   if (isPublicType) {
     try {
-      const moderationResult = await yamiiClient.sendCounselingMessage(
-        userMessage, payload.userId, { sessionId }
-      );
-      moderationCrisis = moderationResult.is_crisis;
+      // 検出専用の口を使う（応答を生成しない。本人の設定も載らない）
+      moderationCrisis = await yamiiClient.detectCrisis(userMessage);
     } catch {
       moderationCrisis = checkCrisisKeywords(userMessage);
     }
@@ -324,17 +331,25 @@ async function handleNonStreamingResponse(opts: {
     shouldHide = updatedSession.crisisCount >= 5;
   }
 
-  const { userMsg } = await saveUserMessageAndDeduct({
-    sessionId,
-    userId: payload.userId,
-    userMessage,
-    consultCost,
-    txType: "CONSULT_HUMAN",
-    isFirstMessage,
-    generatedTitle,
-    isCrisis: moderationCrisis,
-    shouldHide,
-  });
+  let userMsg;
+  try {
+    ({ userMsg } = await saveUserMessageAndDeduct({
+      sessionId,
+      userId: payload.userId,
+      userMessage,
+      consultCost,
+      txType: "CONSULT_HUMAN",
+      isFirstMessage,
+      generatedTitle,
+      isCrisis: moderationCrisis,
+      shouldHide,
+    }));
+  } catch (error) {
+    if (error instanceof InsufficientYamiError) {
+      return NextResponse.json(INSUFFICIENT_YAMI_BODY, { status: 400 });
+    }
+    throw error;
+  }
 
   await notifyTargetsIfNeeded(session, sessionId, isFirstMessage, payload.sub, shouldHide);
 
@@ -386,8 +401,9 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     const session = await prisma.chatSession.findUnique({
       where: { id: sessionId },
       include: {
-        messages: { orderBy: { createdAt: "asc" }, take: QUERY_LIMITS.RECENT_MESSAGES },
-        _count: { select: { targets: true } },
+        // 直近の N 件を取る（古い順に並べ直して使う）
+        messages: { orderBy: { createdAt: "desc" }, take: QUERY_LIMITS.RECENT_MESSAGES },
+        _count: { select: { targets: true, messages: true } },
       },
     });
 
@@ -398,29 +414,38 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: "Not authorized" }, { status: 403 });
     }
 
-    const isFirstMessage = session.messages.length === 0;
-    const existingMessages = session.messages.map((m: PrismaMessage) => ({
+    const isFirstMessage = session._count.messages === 0;
+    const existingMessages = session.messages.reverse().map((m: PrismaMessage) => ({
       role: m.role === "USER" ? "user" : "assistant",
       content: safeDecryptMessage(m.content, payload.userId),
     })) as ConversationMessage[];
 
     // Wallet balance check
+    const economyConfig = await getEconomyConfig();
     const consultCost = session.consultType === "PUBLIC"
-      ? TOKEN_ECONOMY.PUBLIC_CONSULT_COST
+      ? economyConfig.publicConsultCost
       : session.consultType === "DIRECTED"
-        ? TOKEN_ECONOMY.DIRECTED_CONSULT_COST
-        : TOKEN_ECONOMY.PRIVATE_CONSULT_COST;
+        ? economyConfig.directedConsultCost
+        : economyConfig.privateConsultCost;
 
     // 残高チェックは環境を問わず必ず行う
     const wallet = await prisma.wallet.findUnique({ where: { userId: payload.userId } });
     if (!wallet) {
       return NextResponse.json({ error: "ウォレットが見つかりません" }, { status: 400 });
     }
-    if (wallet.balance < consultCost) {
-      return NextResponse.json(
-        { error: "YAMIが足りません。明日のBI付与をお待ちください。" },
-        { status: 400 }
-      );
+    // 付与と減衰は残高画面を開かなくても、送信のたびに日付を見て実行する
+    const { finalBalance } = await processDailyEconomy(wallet.id);
+    if (finalBalance < consultCost) {
+      return NextResponse.json(INSUFFICIENT_YAMI_BODY, { status: 400 });
+    }
+
+    // Route to streaming or non-streaming handler
+    const shouldCallYamii =
+      session.consultType === "PRIVATE" ||
+      ((session.consultType === "PUBLIC" || session.consultType === "DIRECTED") && hasMentionYamii(userMessage));
+
+    if (shouldCallYamii && !(await isLlmAvailable())) {
+      return NextResponse.json(LLM_UNAVAILABLE_BODY, { status: 503 });
     }
 
     // Generate title for first message
@@ -428,15 +453,15 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       ? await yamiiClient.generateTitle(userMessage)
       : null;
 
-    // Route to streaming or non-streaming handler
-    const shouldCallYamii =
-      session.consultType === "PRIVATE" ||
-      ((session.consultType === "PUBLIC" || session.consultType === "DIRECTED") && hasMentionYamii(userMessage));
-
     if (shouldCallYamii) {
+      // 本人の設定（カスタムプロンプト）を載せるのは、PRIVATE の本人セッションで
+      // 危機フラグが立っていないときだけ
+      const useCustomPrompt =
+        session.consultType === "PRIVATE" && !(await isCrisisFlagActive(payload.userId));
+
       return handleStreamingResponse({
         sessionId, userMessage, payload, session, existingMessages,
-        consultCost, isFirstMessage, generatedTitle,
+        consultCost, isFirstMessage, generatedTitle, useCustomPrompt,
       });
     }
 

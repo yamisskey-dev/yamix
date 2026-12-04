@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useMemo, useCallback, lazy, Suspense } from "react";
 import { useRouter } from "next/navigation";
 import { localSessionStore } from "@/lib/local-session-store";
+import { CrisisResources } from "@/components/CrisisResources";
 
 const LoadingSpinner = lazy(() => import("@/components/LoadingSpinner").then(mod => ({ default: mod.LoadingSpinner })));
 
@@ -479,6 +480,17 @@ export default function NewChatPage() {
     removeTargetUser
   ]);
 
+  const crisisLink = (
+    <details className="mt-3 text-center">
+      <summary className="inline-block cursor-pointer text-xs text-base-content/50 hover:text-base-content/80">
+        今すぐつらいとき
+      </summary>
+      <div className="mt-2 inline-block text-left rounded-lg bg-base-200 p-3">
+        <CrisisResources />
+      </div>
+    </details>
+  );
+
   return (
     <div className="flex-1 flex flex-col h-full">
       {/* Desktop: centered layout like ChatGPT/Claude */}
@@ -488,6 +500,7 @@ export default function NewChatPage() {
             今日はどうしましたか？
           </p>
           {inputForm}
+          {crisisLink}
           {error && (
             <div className="alert alert-error text-sm mt-4" role="alert" aria-live="polite">
               <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -509,6 +522,7 @@ export default function NewChatPage() {
         <div className="p-4 pt-0">
           <div className="max-w-2xl mx-auto">
             {inputForm}
+            {crisisLink}
             {error && (
               <div className="alert alert-error text-sm mt-4" role="alert" aria-live="polite">
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
