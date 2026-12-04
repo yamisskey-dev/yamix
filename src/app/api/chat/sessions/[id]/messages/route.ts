@@ -15,6 +15,7 @@ import { updateSessionSummaryIfNeeded } from "@/lib/conversation-memory";
 import { QUERY_LIMITS, PrismaMessage, hasMentionYamii, removeMentionYamii } from "@/lib/constants";
 import { getEconomyConfig, processDailyEconomy, spendYami, InsufficientYamiError } from "@/lib/economy";
 import { isCrisisFlagActive } from "@/lib/crisis-flag";
+import { resolveListenerContext } from "@/lib/listeners";
 import { isLlmAvailable, LLM_UNAVAILABLE_BODY } from "@/lib/llm-budget";
 
 const INSUFFICIENT_YAMI_BODY = { error: "YAMIが足りません。明日のBI付与をお待ちください。" };
@@ -29,6 +30,7 @@ interface SessionData {
   consultType: string;
   isAnonymous: boolean;
   contextSummary: string | null;
+  listenerId: string | null;
   messages: PrismaMessage[];
   _count: { targets: number; messages: number };
 }
@@ -122,8 +124,9 @@ async function handleStreamingResponse(opts: {
   isFirstMessage: boolean;
   generatedTitle: string | null;
   useCustomPrompt: boolean;
+  persona: string | undefined;
 }): Promise<Response> {
-  const { sessionId, userMessage, payload, session, existingMessages, consultCost, isFirstMessage, generatedTitle, useCustomPrompt } = opts;
+  const { sessionId, userMessage, payload, session, existingMessages, consultCost, isFirstMessage, generatedTitle, useCustomPrompt, persona } = opts;
 
   const messageForYamii = hasMentionYamii(userMessage)
     ? removeMentionYamii(userMessage)
@@ -140,7 +143,7 @@ async function handleStreamingResponse(opts: {
     yamiiStreamResponse = await yamiiClient.sendCounselingMessageStream(
       messageForYamii,
       payload.userId,
-      { sessionId, conversationHistory: existingMessages, contextSummary, useCustomPrompt }
+      { sessionId, conversationHistory: existingMessages, contextSummary, useCustomPrompt, persona }
     );
   } catch (error) {
     logger.error("Yamii API stream error", { sessionId }, error);
@@ -427,6 +430,14 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: "Not authorized" }, { status: 403 });
     }
 
+    // これまでの相談（聞き手の部屋になる前の PRIVATE セッション）は読み取り専用
+    if (session.consultType === "PRIVATE" && !session.listenerId) {
+      return NextResponse.json(
+        { error: "これまでの相談は読み取り専用です。聞き手の部屋で続きを話せます。" },
+        { status: 403 }
+      );
+    }
+
     const isFirstMessage = session._count.messages === 0;
     const existingMessages = session.messages.reverse().map((m: PrismaMessage) => ({
       role: m.role === "USER" ? "user" : "assistant",
@@ -461,20 +472,22 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json(LLM_UNAVAILABLE_BODY, { status: 503 });
     }
 
-    // Generate title for first message
-    const generatedTitle = isFirstMessage
+    // Generate title for first message（部屋は聞き手の名前がタイトルなので作らない）
+    const generatedTitle = isFirstMessage && !session.listenerId
       ? await yamiiClient.generateTitle(userMessage)
       : null;
 
     if (shouldCallYamii) {
-      // 本人の設定（カスタムプロンプト）を載せるのは、PRIVATE の本人セッションで
-      // 危機フラグが立っていないときだけ
-      const useCustomPrompt =
-        session.consultType === "PRIVATE" && !(await isCrisisFlagActive(payload.userId));
+      // 聞き手の設定文と本人のカスタムプロンプトを載せるのは、聞き手の部屋
+      // （PRIVATE の本人セッション）で、危機フラグが立っていないときだけ
+      const { persona, useCustomPrompt } = resolveListenerContext(
+        session.consultType === "PRIVATE" ? session.listenerId : null,
+        await isCrisisFlagActive(payload.userId)
+      );
 
       return handleStreamingResponse({
         sessionId, userMessage, payload, session, existingMessages,
-        consultCost, isFirstMessage, generatedTitle, useCustomPrompt,
+        consultCost, isFirstMessage, generatedTitle, useCustomPrompt, persona,
       });
     }
 

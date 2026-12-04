@@ -133,10 +133,12 @@ export class YamiiClient {
       conversationHistory?: ConversationMessage[];
       contextSummary?: string;
       useCustomPrompt?: boolean;
+      /** 運営が書いた聞き手の設定文 */
+      persona?: string;
     }
   ): Promise<Response> {
-    // context_summary / use_custom_prompt は yamii 側で追加済みだが生成型が未更新のため交差型で補う
-    const body: CounselingRequest & { context_summary?: string; use_custom_prompt?: boolean } = {
+    // context_summary / use_custom_prompt / persona は yamii 側で追加済みだが生成型が未更新のため交差型で補う
+    const body: CounselingRequest & { context_summary?: string; use_custom_prompt?: boolean; persona?: string } = {
       message,
       user_id: userId,
       user_name: options?.userName,
@@ -144,6 +146,7 @@ export class YamiiClient {
       conversation_history: options?.conversationHistory,
       context_summary: options?.contextSummary,
       use_custom_prompt: options?.useCustomPrompt,
+      persona: options?.persona,
     };
 
     const headers: Record<string, string> = {

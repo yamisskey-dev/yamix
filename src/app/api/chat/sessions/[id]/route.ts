@@ -156,6 +156,11 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: "Not authorized" }, { status: 403 });
     }
 
+    // 聞き手の部屋は PRIVATE 固定で、タイトル（聞き手の名前）も変えない
+    if (session.listenerId) {
+      return NextResponse.json({ error: "聞き手の部屋は変更できません" }, { status: 403 });
+    }
+
     const updateData: { title?: string; consultType?: "PRIVATE" | "PUBLIC"; updatedAt: Date } = {
       updatedAt: new Date(),
     };
