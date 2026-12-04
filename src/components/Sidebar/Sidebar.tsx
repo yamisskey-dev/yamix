@@ -14,6 +14,8 @@ interface Props {
   unreadNotificationCount?: number;
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
+  /** 未ログインの画面で見せるとき。どこを押しても遷移せず、これを呼ぶ（ログインを促す） */
+  onGuestAction?: () => void;
 }
 
 // Misskey-style navigation item component - Enhanced with micro-interactions
@@ -73,8 +75,9 @@ function NavItem({
   );
 }
 
-export function Sidebar({ user, onClose, unreadNotificationCount = 0, isCollapsed = false, onToggleCollapse }: Props) {
-  const router = useRouter();
+export function Sidebar({ user, onClose, unreadNotificationCount = 0, isCollapsed = false, onToggleCollapse, onGuestAction }: Props) {
+  const nextRouter = useRouter();
+  const router = { push: (path: string) => (onGuestAction ? onGuestAction() : nextRouter.push(path)) };
   const pathname = usePathname();
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -91,7 +94,13 @@ export function Sidebar({ user, onClose, unreadNotificationCount = 0, isCollapse
       <div className={`sticky top-0 z-10 flex items-center ${isCollapsed ? "py-5 justify-center px-2" : "h-20 justify-between px-6"}`}>
         <Link
           href="/main/about"
-          onClick={onClose}
+          onClick={(e) => {
+            if (onGuestAction) {
+              e.preventDefault();
+              onGuestAction();
+            }
+            onClose?.();
+          }}
           className={`flex items-center transition-opacity duration-150 hover:opacity-80 ${!isCollapsed ? "ml-1" : ""}`}
         >
           <img
@@ -327,7 +336,11 @@ export function Sidebar({ user, onClose, unreadNotificationCount = 0, isCollapse
 
           {/* Chat Session List - Scrollable (includes bookmarks) */}
           <div className="flex-1 overflow-y-auto min-h-0 px-3">
-            <ChatSessionList onSessionSelect={onClose} searchQuery={searchQuery} />
+            {onGuestAction ? (
+              <p className="px-3 py-2 text-xs text-base-content/40">ログインすると、相談の履歴がここに出ます</p>
+            ) : (
+              <ChatSessionList onSessionSelect={onClose} searchQuery={searchQuery} />
+            )}
           </div>
 
           {/* Bottom Section */}

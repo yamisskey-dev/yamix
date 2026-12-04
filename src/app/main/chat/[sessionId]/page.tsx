@@ -1,6 +1,5 @@
 "use client";
 
-import { takePendingFirstMessage } from "@/lib/pending-first-message";
 import { useState, useRef, useEffect, use, lazy, Suspense } from "react";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
@@ -130,10 +129,7 @@ export default function ChatSessionPage({ params }: PageProps) {
     sessionStorage.removeItem(`showCrisisAlert-${sessionId}`);
   }, [sessionId]);
   const [error, setError] = useState<string>();
-  // ランディングで書いた 1 通があれば、入力欄に引き継ぐ（送るのは本人）
-  const [inputValue, setInputValue] = useState(() =>
-    typeof window === "undefined" ? "" : takePendingFirstMessage() ?? ""
-  );
+  const [inputValue, setInputValue] = useState("");
   const [isAnonymousResponse, setIsAnonymousResponse] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const deleteModalRef = useRef<HTMLDialogElement>(null);

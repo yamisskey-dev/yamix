@@ -1,5 +1,6 @@
 "use client";
 
+import { takePendingFirstMessage } from "@/lib/pending-first-message";
 import { takePickedListener } from "@/lib/picked-listener";
 import { useState, useRef, useEffect, useMemo, useCallback, lazy, Suspense } from "react";
 import { useRouter } from "next/navigation";
@@ -15,7 +16,10 @@ export default function NewChatPage() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string>();
-  const [inputValue, setInputValue] = useState("");
+  // ログイン前の画面で書いた 1 通があれば、入力欄に引き継ぐ（送るのは本人）
+  const [inputValue, setInputValue] = useState(() =>
+    typeof window === "undefined" ? "" : takePendingFirstMessage() ?? ""
+  );
   const submittingRef = useRef<boolean>(false);
   const [consultType, setConsultType] = useState<"PRIVATE" | "PUBLIC" | "DIRECTED">("PRIVATE");
   const [isAnonymous, setIsAnonymous] = useState(false);
