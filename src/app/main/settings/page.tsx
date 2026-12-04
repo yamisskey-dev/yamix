@@ -10,7 +10,6 @@ import { useToast } from "@/components/Toast";
 import { authApi, userApi, yamiiApi, listenerApi, api } from "@/lib/api-client";
 import { clientLogger } from "@/lib/client-logger";
 import { clearLocalData } from "@/lib/clear-local-data";
-import { ListenerManager } from "@/components/ListenerManager";
 import { useListeners } from "@/hooks/useListeners";
 
 export default function SettingsPage() {
@@ -310,7 +309,6 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        <ListenerManager />
 
         {/* Blocked Users Section */}
         <div className="card bg-base-200">

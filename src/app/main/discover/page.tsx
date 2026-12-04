@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import useSWR, { useSWRConfig } from "swr";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
@@ -10,6 +9,7 @@ import { useToastActions } from "@/components/Toast";
 import { LISTENERS_KEY } from "@/hooks/useListeners";
 import { listenerApi } from "@/lib/api-client";
 import { clientLogger } from "@/lib/client-logger";
+import { ListenerManager } from "@/components/ListenerManager";
 import { CUSTOM_LISTENER, PRESET_LISTENERS } from "@/lib/listeners";
 import { PICKED_LISTENER_KEY } from "@/lib/picked-listener";
 
@@ -73,11 +73,11 @@ export default function DiscoverPage() {
       <div className="max-w-5xl mx-auto space-y-5">
         <div className="space-y-3">
           <div className="flex items-end justify-between gap-3">
-            <h1 className="text-xl font-bold">聞き手をさがす</h1>
-            <Link href="/main/settings" className="btn btn-sm btn-primary shrink-0">
-              聞き手を作る
-            </Link>
+            <h1 className="text-xl font-bold">聞き手</h1>
           </div>
+          {/* じぶんの聞き手（作る・直す・既定にする・共有する） */}
+          <ListenerManager />
+          <h2 className="text-base font-bold pt-2">聞き手をさがす</h2>
           <input
             type="search"
             className="input w-full"
@@ -238,7 +238,7 @@ export default function DiscoverPage() {
                           await listenerApi.importShared(open.id);
                           mutateGlobal(LISTENERS_KEY);
                         },
-                        "設定の「聞き手」に追加しました",
+                        "じぶんの聞き手に追加しました",
                         "追加できませんでした"
                       )
                     }

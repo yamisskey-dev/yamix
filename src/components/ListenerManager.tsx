@@ -2,7 +2,6 @@
 
 import { useRef, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { ConfirmModal } from "@/components/Modal";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { useToastActions } from "@/components/Toast";
@@ -139,7 +138,7 @@ export function ListenerManager() {
         ) : error ? (
           <p className="text-sm text-base-content/60 py-2">いまは読み込めませんでした。</p>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 items-stretch">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 items-stretch">
             {PRESET_LISTENERS.map((l) => tile(l.id, l.avatar, l.name, l.tagline, null))}
             {custom.map((c) => tile(c.id, CUSTOM_LISTENER.avatar, c.name || UNNAMED, c.prompt, c))}
             {draft && !saved && tile(draft.id, CUSTOM_LISTENER.avatar, draft.name || "新しい聞き手", draft.prompt, draft)}
@@ -225,11 +224,6 @@ export function ListenerManager() {
           </div>
         )}
 
-        <div className="card-actions justify-end">
-          <Link href="/main/discover" className="link link-hover text-sm">
-            聞き手をさがす
-          </Link>
-        </div>
       </div>
 
       <ConfirmModal
