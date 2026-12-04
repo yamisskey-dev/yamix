@@ -10,7 +10,7 @@ import { LISTENERS_KEY } from "@/hooks/useListeners";
 import { listenerApi } from "@/lib/api-client";
 import { clientLogger } from "@/lib/client-logger";
 import { ListenerManager } from "@/components/ListenerManager";
-import { CUSTOM_LISTENER, PRESET_LISTENERS } from "@/lib/listeners";
+import { CUSTOM_LISTENER } from "@/lib/listeners";
 import { PICKED_LISTENER_KEY } from "@/lib/picked-listener";
 
 const CARD_CLASS =
@@ -22,8 +22,6 @@ export default function DiscoverPage() {
   const toast = useToastActions();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"popular" | "new">("popular");
-  const [openPresetId, setOpenPresetId] = useState<string | null>(null);
-  const openPreset = PRESET_LISTENERS.find((l) => l.id === openPresetId);
 
   // ホームの相談フォームで、この聞き手を選んだ状態にして開く
   const talkWith = (listenerId: string) => {
@@ -41,7 +39,6 @@ export default function DiscoverPage() {
 
   const q = query.trim().toLowerCase();
   const matches = (...texts: string[]) => !q || texts.some((t) => t.toLowerCase().includes(q));
-  const presets = PRESET_LISTENERS.filter((l) => matches(l.name, l.tagline, l.profile));
   const shared = (data?.listeners ?? [])
     .filter((l) => matches(l.name, l.description, l.authorHandle))
     // 人気順はサーバーの並び（取り込まれた数）のまま
@@ -49,7 +46,6 @@ export default function DiscoverPage() {
 
   const close = () => {
     setOpenId(null);
-    setOpenPresetId(null);
     setConfirmingReport(false);
   };
 
@@ -86,29 +82,9 @@ export default function DiscoverPage() {
             onChange={(e) => setQuery(e.target.value)}
           />
           <p className="text-xs text-base-content/50">
-            相手は AI で、専門家ではありません。「みんなの聞き手」は、ほかの利用者が書いた設定です。
+            ほかの利用者が書いた設定です。相手は AI で、専門家ではありません。
           </p>
         </div>
-
-        {presets.length > 0 && (
-          <section className="space-y-2">
-            <h2 className="text-sm font-bold">公式</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 items-stretch">
-              {presets.map((listener) => (
-                <button key={listener.id} type="button" className={CARD_CLASS} onClick={() => setOpenPresetId(listener.id)}>
-                  <Image src={listener.avatar} alt="" width={384} height={512} className={CARD_IMAGE_CLASS} />
-                  <span className="flex flex-col gap-1 p-3">
-                    <span className="flex items-center gap-1 text-sm font-bold">
-                      <span className="truncate">{listener.name}</span>
-                      <span className="badge badge-primary badge-xs shrink-0">公式</span>
-                    </span>
-                    <span className="text-xs text-base-content/60 line-clamp-2">{listener.tagline}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
 
         <section className="space-y-2">
           <div className="flex items-center justify-between gap-3">
@@ -153,31 +129,6 @@ export default function DiscoverPage() {
           )}
         </section>
       </div>
-
-      {openPreset && (
-        <div className="modal modal-open" role="dialog" aria-modal="true" aria-labelledby="preset-listener-title">
-          <div className="modal-box shadow-soft glass-card-enhanced border border-base-content/10">
-            <div className="flex items-center gap-3">
-              <Image src={openPreset.avatar} alt="" width={96} height={96} className="w-20 h-20 rounded-xl object-cover shrink-0" />
-              <div className="min-w-0">
-                <h3 id="preset-listener-title" className="font-bold text-base">{openPreset.name}</h3>
-                <p className="text-xs text-base-content/50">公式</p>
-              </div>
-            </div>
-            <div className="py-3 text-[13px] space-y-2">
-              <p>「{openPreset.tagline}」</p>
-              <p className="text-base-content/70">{openPreset.profile}</p>
-            </div>
-            <div className="modal-action gap-2">
-              <button className="btn btn-sm" onClick={close}>閉じる</button>
-              <button className="btn btn-sm btn-primary" onClick={() => talkWith(openPreset.id)}>
-                {openPreset.name}と話す
-              </button>
-            </div>
-          </div>
-          <div className="modal-backdrop backdrop-blur-medium bg-black/50" onClick={close} aria-hidden="true" />
-        </div>
-      )}
 
       {open && (
         <div className="modal modal-open" role="dialog" aria-modal="true" aria-labelledby="shared-listener-title">
