@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import type { ChatSessionListItem } from "@/types";
@@ -285,7 +286,7 @@ export function ChatSessionList({ onSessionSelect, searchQuery = "" }: Props) {
         </span>
         {/* ローカルセッション（同期中）インジケーター */}
         {session.id.startsWith('local-') && (
-          <span className="shrink-0 loading loading-spinner loading-xs opacity-50" title="サーバーと同期中" />
+          <span className="shrink-0 opacity-50" title="サーバーと同期中"><LoadingSpinner size="xs" inline /></span>
         )}
       </div>
 

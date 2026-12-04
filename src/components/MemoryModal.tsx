@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { useState } from "react";
 import useSWR from "swr";
 import { aiChatApi } from "@/lib/api-client";
@@ -44,7 +45,7 @@ export function MemoryModal({ sessionId, listenerName, onClose }: Props) {
         </h3>
         <div className="py-3 text-[13px]">
           {isLoading ? (
-            <span className="loading loading-spinner loading-sm text-base-content/40" />
+            <LoadingSpinner size="sm" inline />
           ) : error ? (
             <p className="text-base-content/60">いまは読み込めませんでした。</p>
           ) : data?.summary ? (

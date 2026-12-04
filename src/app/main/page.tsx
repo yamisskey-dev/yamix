@@ -355,7 +355,7 @@ export default function NewChatPage() {
                   <div className="border-t border-base-300 max-h-64 overflow-y-auto">
                     {isSearching && (
                       <div className="flex items-center justify-center gap-2 py-6 text-base-content/50">
-                        <span className="loading loading-spinner loading-sm" />
+                        <LoadingSpinner size="sm" inline />
                         <span className="text-sm">検索中...</span>
                       </div>
                     )}
@@ -452,7 +452,7 @@ export default function NewChatPage() {
             aria-label="送信"
           >
             {isLoading ? (
-              <Suspense fallback={<span className="loading loading-spinner loading-xs" />}>
+              <Suspense fallback={<LoadingSpinner size="xs" inline />}>
                 <LoadingSpinner size="xs" inline />
               </Suspense>
             ) : (

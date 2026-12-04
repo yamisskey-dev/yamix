@@ -130,7 +130,7 @@ export function ChatInput({
               aria-label="送信"
             >
               {isLoading ? (
-                <Suspense fallback={<span className="loading loading-spinner loading-xs" />}>
+                <Suspense fallback={<LoadingSpinner size="xs" inline />}>
                   <LoadingSpinner size="xs" inline />
                 </Suspense>
               ) : (
