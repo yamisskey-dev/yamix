@@ -533,6 +533,7 @@ export default function NewChatPage() {
       {/* Desktop: centered layout like ChatGPT/Claude */}
       <div className="hidden xl:flex flex-1 flex-col items-center justify-center p-4">
         <div className="w-full max-w-2xl">
+          <img src="/yamix-logo.svg" alt="" width={64} height={64} className="w-16 h-16 mx-auto mb-4" />
           <p className="text-base-content/50 text-lg text-center mb-6">
             今日はどうしましたか？
           </p>
@@ -552,6 +553,7 @@ export default function NewChatPage() {
       {/* Mobile: greeting at center, input at bottom for easier tapping */}
       <div className="xl:hidden flex-1 flex flex-col">
         <div className="flex-1 flex flex-col items-center justify-center p-4">
+          <img src="/yamix-logo.svg" alt="" width={64} height={64} className="w-16 h-16 mx-auto mb-4" />
           <p className="text-base-content/50 text-lg text-center">
             今日はどうしましたか？
           </p>

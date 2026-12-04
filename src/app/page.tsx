@@ -142,6 +142,7 @@ export default function LoginPage() {
 
         <div className="flex-1 flex flex-col items-center justify-center p-4">
           <div className="w-full max-w-2xl">
+            <img src="/yamix-logo.svg" alt="" width={64} height={64} className="w-16 h-16 mx-auto mb-4" />
             <p className="text-base-content/50 text-lg text-center mb-6">今日はどうしましたか？</p>
             <form
               onSubmit={(e) => {
