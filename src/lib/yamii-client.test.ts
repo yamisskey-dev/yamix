@@ -161,7 +161,7 @@ describe("YamiiClient", () => {
 
     // 原則 5: 他人のセッションへの回答には、回答者本人の情報を載せない（#12 5 章の 2）
     it("他人のセッションへの回答は、本人の設定を載せられない形で送る", async () => {
-      const fetchMock = vi.fn().mockResolvedValue(okJson({}));
+      const fetchMock = vi.fn().mockImplementation(async () => okJson({}));
       vi.stubGlobal("fetch", fetchMock);
 
       const client = new YamiiClient("http://yamii.test", "key", { retryDelaysMs: [] });
