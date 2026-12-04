@@ -226,8 +226,8 @@ export function ListenerManager() {
         )}
 
         <div className="card-actions justify-end">
-          <Link href="/main/listeners" className="link link-hover text-sm">
-            みんなの聞き手を見る
+          <Link href="/main/discover" className="link link-hover text-sm">
+            聞き手をさがす
           </Link>
         </div>
       </div>

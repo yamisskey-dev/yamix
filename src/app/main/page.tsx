@@ -1,5 +1,6 @@
 "use client";
 
+import { takePickedListener } from "@/lib/picked-listener";
 import { useState, useRef, useEffect, useMemo, useCallback, lazy, Suspense } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -38,7 +39,7 @@ export default function NewChatPage() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { data: listeners } = useListeners();
   // 話す相手。undefined は「まだ選んでいない」（既定の聞き手を初期値にする）、null は「おまかせ」
-  const [pickedListenerId, setPickedListenerId] = useState<string | null>();
+  const [pickedListenerId, setPickedListenerId] = useState<string | null | undefined>(takePickedListener);
   const listenerId = pickedListenerId === undefined ? (listeners?.defaultListenerId ?? null) : pickedListenerId;
 
   // Save user to recent history
@@ -483,8 +484,8 @@ export default function NewChatPage() {
             ))}
           </select>
         </label>
-        <Link href="/main/listeners" className="shrink-0 hover:text-base-content/80 hover:underline">
-          聞き手を探す・作る
+        <Link href="/main/discover" className="shrink-0 hover:text-base-content/80 hover:underline">
+          聞き手をさがす
         </Link>
       </div>
 
