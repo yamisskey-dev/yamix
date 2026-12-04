@@ -13,5 +13,7 @@ export function ListenerAvatar({ src, className = "", size = 256 }: Props) {
   if (src.startsWith("data:")) {
     return <img src={src} alt="" className={`object-cover ${className}`} />;
   }
-  return <Image src={src} alt="" width={size} height={size} className={`object-cover ${className}`} />;
+  // アプリのアイコン（手裏剣）は、先が丸い枠で切れないよう少し内側に収める
+  const fit = src === "/yamix-logo.svg" ? "object-contain p-[10%]" : "object-cover";
+  return <Image src={src} alt="" width={size} height={size} className={`${fit} ${className}`} />;
 }
