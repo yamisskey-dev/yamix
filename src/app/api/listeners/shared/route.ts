@@ -8,7 +8,7 @@ import { checkShareable } from "@/lib/shared-listener";
 
 const PAGE_SIZE = 50;
 
-// GET /api/listeners/shared - みんなの聞き手（取り込まれた数の多い順）
+// GET /api/listeners/shared - みんなのプロンプト（取り込まれた数の多い順）
 export async function GET(req: NextRequest) {
   const auth = await authenticateRequest(req);
   if ("error" in auth) return auth.error;
@@ -45,7 +45,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// POST /api/listeners/shared - 自作の聞き手を共有する（いまの内容の写しを公開する）
+// POST /api/listeners/shared - 自作のプロンプトを共有する（いまの内容の写しを公開する）
 export async function POST(req: NextRequest) {
   const auth = await authenticateRequest(req);
   if ("error" in auth) return auth.error;
@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const entry = (await loadCustomListeners(payload.userId)).find((c) => c.id === listenerId);
-    if (!entry) return NextResponse.json({ error: "聞き手が見つかりません" }, { status: 404 });
+    if (!entry) return NextResponse.json({ error: "プロンプトが見つかりません" }, { status: 404 });
 
     const check = checkShareable(entry, description);
     if (!check.ok) return NextResponse.json({ error: check.error }, { status: 400 });

@@ -23,7 +23,7 @@ export default function DiscoverPage() {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"popular" | "new">("popular");
 
-  // ホームの相談フォームで、この聞き手を選んだ状態にして開く
+  // ホームの相談フォームで、このプロンプトを選んだ状態にして開く
   const talkWith = (listenerId: string) => {
     sessionStorage.setItem(PICKED_LISTENER_KEY, listenerId);
     router.push("/main");
@@ -69,11 +69,11 @@ export default function DiscoverPage() {
       <div className="max-w-5xl mx-auto space-y-5">
         <div className="space-y-3">
           <div className="flex items-end justify-between gap-3">
-            <h1 className="text-xl font-bold">聞き手</h1>
+            <h1 className="text-xl font-bold">プロンプト</h1>
           </div>
-          {/* じぶんの聞き手（作る・直す・既定にする・共有する） */}
+          {/* じぶんのプロンプト（作る・直す・既定にする・共有する） */}
           <ListenerManager />
-          <h2 className="text-base font-bold pt-2">聞き手をさがす</h2>
+          <h2 className="text-base font-bold pt-2">プロンプトをさがす</h2>
           <input
             type="search"
             className="input w-full"
@@ -88,7 +88,7 @@ export default function DiscoverPage() {
 
         <section className="space-y-2">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-bold">みんなの聞き手</h2>
+            <h2 className="text-sm font-bold">みんなのプロンプト</h2>
             <div role="tablist" className="tabs tabs-box tabs-xs">
               <button role="tab" className={`tab ${sort === "popular" ? "tab-active" : ""}`} onClick={() => setSort("popular")}>
                 人気
@@ -107,7 +107,7 @@ export default function DiscoverPage() {
             <p className="text-sm text-base-content/60 py-8 text-center">いまは読み込めませんでした。</p>
           ) : shared.length === 0 ? (
             <p className="text-sm text-base-content/40 py-8 text-center">
-              {q ? "見つかりませんでした" : "まだ共有された聞き手はありません"}
+              {q ? "見つかりませんでした" : "まだ共有されたプロンプトはありません"}
             </p>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 items-stretch">
@@ -189,7 +189,7 @@ export default function DiscoverPage() {
                           await listenerApi.importShared(open.id);
                           mutateGlobal(LISTENERS_KEY);
                         },
-                        "じぶんの聞き手に追加しました",
+                        "じぶんのプロンプトに追加しました",
                         "追加できませんでした"
                       )
                     }

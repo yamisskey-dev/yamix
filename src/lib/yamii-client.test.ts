@@ -172,7 +172,7 @@ describe("YamiiClient", () => {
       // 本人の情報は、型として渡せない
       // @ts-expect-error 本人の設定文
       await client.sendCounselingMessage("こんにちは", "u1", { customPrompt: "名前: ミケ" });
-      // @ts-expect-error 聞き手の設定文
+      // @ts-expect-error プロンプトの設定文
       await client.sendCounselingMessage("こんにちは", "u1", { persona: "こはる" });
       // @ts-expect-error 会話の要約
       await client.sendCounselingMessage("こんにちは", "u1", { contextSummary: "前に話したこと" });

@@ -10,6 +10,6 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const { id } = await params;
 
   const { count } = await prisma.sharedListener.deleteMany({ where: { id, authorId: payload.userId } });
-  if (count === 0) return NextResponse.json({ error: "聞き手が見つかりません" }, { status: 404 });
+  if (count === 0) return NextResponse.json({ error: "プロンプトが見つかりません" }, { status: 404 });
   return NextResponse.json({ success: true });
 }

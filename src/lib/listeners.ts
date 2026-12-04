@@ -1,9 +1,9 @@
 /**
- * 聞き手（AI の話し相手）
+ * プロンプト（AI の話し相手）
  *
- * persona は運営が書いた設定文で、LLM に渡す（聞き手が自分の名前や好みを答えられるように）。
- * 利用者が書いた文章はここに入れない。自作の聞き手は custom-listener.ts。
- * 聞き手は「どの AI に話すか」の選択で、本人の PRIVATE の相談にだけ効く。
+ * persona は運営が書いた設定文で、LLM に渡す（プロンプトが自分の名前や好みを答えられるように）。
+ * 利用者が書いた文章はここに入れない。自作のプロンプトは custom-listener.ts。
+ * プロンプトは「どの AI に話すか」の選択で、本人の PRIVATE の相談にだけ効く。
  */
 import { composeCustomListener, type CustomListenerEntry } from "./custom-listener";
 
@@ -19,13 +19,13 @@ export interface Listener {
   profile: string;
   /** 相談を開いたときの一言（時間帯別。記憶は使わない固定文） */
   greetings: { morning: string[]; day: string[]; night: string[] };
-  /** LLM に渡す設定文（運営が書く。自作の聞き手は空） */
+  /** LLM に渡す設定文（運営が書く。自作のプロンプトは空） */
   persona: string;
 }
 
 export const CUSTOM_LISTENER_ID = "custom";
 
-// 運営の聞き手は、既存の Misskey bot のキャラクターを相談相手向けに調節したもの。
+// 運営のプロンプトは、既存の Misskey bot のキャラクターを相談相手向けに調節したもの。
 // 藍: https://github.com/syuilo/ai の aichat 用プロンプトが元
 // 唯: https://github.com/yamisskey-dev/yui の YUI.md が元
 // アイコン: 藍は syuilo/ai（MIT）同梱の ai.png の顔まわり、唯は yamisskey-dev/yamisskey-assets の yui-256x256.png
@@ -77,14 +77,14 @@ export const PRESET_LISTENERS: Listener[] = [
   },
 ];
 
-/** 自作の聞き手の表示用のひな形（名前は本人が付ける。設定文は custom-listener.ts） */
+/** 自作のプロンプトの表示用のひな形（名前は本人が付ける。設定文は custom-listener.ts） */
 export const CUSTOM_LISTENER: Listener = {
   id: CUSTOM_LISTENER_ID,
   name: "うちの子",
   theme: "light",
   avatar: "/listeners/custom.svg",
   tagline: "名前も口調も、自分で決める。",
-  profile: "自分で作る聞き手。設定はあとからいつでも変えられる。",
+  profile: "自分で作るプロンプト。設定はあとからいつでも変えられる。",
   greetings: {
     morning: ["おはよう"],
     day: ["こんにちは"],
@@ -97,12 +97,12 @@ export function getListener(id: string | null | undefined): Listener | undefined
   return PRESET_LISTENERS.find((l) => l.id === id);
 }
 
-/** 運営の聞き手の ID か */
+/** 運営のプロンプトの ID か */
 export function isListenerId(id: unknown): id is string {
   return typeof id === "string" && PRESET_LISTENERS.some((l) => l.id === id);
 }
 
-/** 表示用: 運営の聞き手か、自作の聞き手（名前だけ本人のもの）を返す */
+/** 表示用: 運営のプロンプトか、自作のプロンプト（名前だけ本人のもの）を返す */
 export function displayListener(
   id: string | null | undefined,
   customs: Pick<CustomListenerEntry, "id" | "name">[]
@@ -114,12 +114,12 @@ export function displayListener(
 }
 
 /**
- * この相談の応答に載せる聞き手の設定を決める
+ * この相談の応答に載せるプロンプトの設定を決める
  *
- * - 相談に聞き手の指定があればそれ、なければ本人の既定の聞き手
- * - 運営の聞き手: 運営が書いた設定文（persona）
- * - 自作の聞き手: 本人が書いた設定文（customPrompt）
- * - 危機フラグ中、聞き手なし、消された聞き手: 何も渡さない（臨床コアだけで応答する）
+ * - 相談にプロンプトの指定があればそれ、なければ本人の既定のプロンプト
+ * - 運営のプロンプト: 運営が書いた設定文（persona）
+ * - 自作のプロンプト: 本人が書いた設定文（customPrompt）
+ * - 危機フラグ中、プロンプトなし、消されたプロンプト: 何も渡さない（臨床コアだけで応答する）
  */
 export function resolveListenerPrompt(opts: {
   sessionListenerId: string | null | undefined;

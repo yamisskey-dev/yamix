@@ -17,18 +17,18 @@ import {
   type CustomListenerEntry,
 } from "@/lib/custom-listener";
 
-const UNNAMED = "名前のない聞き手";
+const UNNAMED = "名前のないプロンプト";
 
-/** 設定画面の「聞き手（AI のカスタムプロンプト）」カード */
+/** 設定画面の「プロンプト」カード */
 export function ListenerManager() {
   const toast = useToastActions();
   const { data, error, isLoading, mutate } = useListeners();
   const custom = data?.custom ?? [];
   const defaultId = data?.defaultListenerId ?? null;
 
-  // 開いているタイル（運営の聞き手か、自作の聞き手）
+  // 開いているタイル（運営のプロンプトか、自作のプロンプト）
   const [openId, setOpenId] = useState<string | null>(null);
-  // 開いている自作の聞き手の下書き（新規も含む）。保存するまでサーバーには送らない
+  // 開いている自作のプロンプトの下書き（新規も含む）。保存するまでサーバーには送らない
   const [draft, setDraft] = useState<CustomListenerEntry | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const deleteModalRef = useRef<HTMLDialogElement>(null);
@@ -121,14 +121,14 @@ export function ListenerManager() {
             <path strokeLinecap="round" strokeLinejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z" />
             <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
           </svg>
-          聞き手（AI のカスタムプロンプト）
+          プロンプト
         </h2>
         <p className="text-xs text-base-content/60">
-          AI 相談で話す相手です。相談を始めるときに選べます。自分で作った聞き手の設定は暗号化して保存され、応答のたびに AI に送られます。
+          AI 相談で、AI の話し方や人柄を決める設定です。相談を始めるときに選べます。自分で作ったプロンプトは暗号化して保存され、応答のたびに AI に送られます。
           性的な内容は扱えません。つらさが強いときは、設定に関係なく落ち着いた話し方に切り替わります。
         </p>
         <p className="text-xs text-base-content/60">
-          「既定」の聞き手は、相談で相手を選ばなかったときに使われます。既定なしにもできます。
+          「既定」のプロンプトは、相談でプロンプトを選ばなかったときに使われます。既定なしにもできます。
         </p>
 
         {isLoading ? (
@@ -141,7 +141,7 @@ export function ListenerManager() {
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 items-stretch">
             {PRESET_LISTENERS.map((l) => tile(l.id, l.avatar, l.name, l.tagline, null))}
             {custom.map((c) => tile(c.id, CUSTOM_LISTENER.avatar, c.name || UNNAMED, c.prompt, c))}
-            {draft && !saved && tile(draft.id, CUSTOM_LISTENER.avatar, draft.name || "新しい聞き手", draft.prompt, draft)}
+            {draft && !saved && tile(draft.id, CUSTOM_LISTENER.avatar, draft.name || "新しいプロンプト", draft.prompt, draft)}
             {custom.length < CUSTOM_LISTENER_MAX_COUNT && !(draft && !saved) && (
               <button
                 type="button"
@@ -228,8 +228,8 @@ export function ListenerManager() {
 
       <ConfirmModal
         ref={deleteModalRef}
-        title="聞き手を削除"
-        body={`「${saved?.name || UNNAMED}」を削除します。この聞き手で話した相談は残りますが、これからの返事には設定が使われなくなります。\nこの操作は取り消せません。`}
+        title="プロンプトを削除"
+        body={`「${saved?.name || UNNAMED}」を削除します。このプロンプトで話した相談は残りますが、これからの返事には設定が使われなくなります。\nこの操作は取り消せません。`}
         confirmText="削除する"
         cancelText="キャンセル"
         onConfirm={handleDelete}

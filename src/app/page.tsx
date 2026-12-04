@@ -178,7 +178,7 @@ export default function LoginPage() {
             className="textarea w-full text-sm"
             rows={2}
             maxLength={500}
-            placeholder="まず、ひとこと書いてみる（ログインのあと、聞き手に渡せます）"
+            placeholder="まず、ひとこと書いてみる（ログインのあと、AI に渡せます）"
             value={firstMessage}
             onChange={(e) => setFirstMessage(e.target.value)}
             disabled={isLoading}

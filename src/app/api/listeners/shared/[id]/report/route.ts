@@ -13,7 +13,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   try {
     const shared = await prisma.sharedListener.findUnique({ where: { id }, select: { id: true } });
-    if (!shared) return NextResponse.json({ error: "聞き手が見つかりません" }, { status: 404 });
+    if (!shared) return NextResponse.json({ error: "プロンプトが見つかりません" }, { status: 404 });
 
     await prisma.sharedListenerReport.upsert({
       where: { listenerId_reporterId: { listenerId: id, reporterId: payload.userId } },

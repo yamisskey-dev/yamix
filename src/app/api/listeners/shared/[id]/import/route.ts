@@ -6,7 +6,7 @@ import { authenticateRequest, ErrorResponses } from "@/lib/api-helpers";
 import { loadCustomListeners, saveCustomListeners } from "@/lib/custom-listener-store";
 import { validateListeners, CUSTOM_LISTENER_MAX_COUNT } from "@/lib/custom-listener";
 
-// POST /api/listeners/shared/[id]/import - みんなの聞き手を、自分の聞き手として取り込む（写しを持つ）
+// POST /api/listeners/shared/[id]/import - みんなのプロンプトを、自分のプロンプトとして取り込む（写しを持つ）
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await authenticateRequest(req);
   if ("error" in auth) return auth.error;
@@ -19,12 +19,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       select: { name: true, content: true, isHidden: true, authorId: true },
     });
     if (!shared || (shared.isHidden && shared.authorId !== payload.userId)) {
-      return NextResponse.json({ error: "聞き手が見つかりません" }, { status: 404 });
+      return NextResponse.json({ error: "プロンプトが見つかりません" }, { status: 404 });
     }
 
     const custom = await loadCustomListeners(payload.userId);
     if (custom.length >= CUSTOM_LISTENER_MAX_COUNT) {
-      return NextResponse.json({ error: `聞き手は ${CUSTOM_LISTENER_MAX_COUNT} 体までです` }, { status: 400 });
+      return NextResponse.json({ error: `プロンプトは ${CUSTOM_LISTENER_MAX_COUNT} 個までです` }, { status: 400 });
     }
 
     const entry = { id: `c_${randomUUID()}`, name: shared.name, prompt: shared.content };

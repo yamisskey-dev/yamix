@@ -4,7 +4,7 @@ import { yamiiClient } from "@/lib/yamii-client";
 import { logger } from "@/lib/logger";
 import { authenticateRequest } from "@/lib/api-helpers";
 
-// 自作の聞き手（カスタムプロンプト）の取得と保存は /api/listeners に移した。
+// 自作のプロンプト（カスタムプロンプト）の取得と保存は /api/listeners に移した。
 // ここは AI 側のデータの削除だけ
 export async function DELETE(req: NextRequest) {
   const auth = await authenticateRequest(req);

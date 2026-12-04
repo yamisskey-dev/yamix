@@ -37,13 +37,13 @@ describe("custom listener store", () => {
     expect(yamii.getUserProfile).not.toHaveBeenCalled();
   });
 
-  it("DB になければ yamii の平文を 1 体の聞き手として引き取り、既定にして、yamii 側を消す", async () => {
+  it("DB になければ yamii の平文を 1 体のプロンプトとして引き取り、既定にして、yamii 側を消す", async () => {
     profile.findUnique.mockResolvedValue({ customListener: null, listenerId: null });
     yamii.getUserProfile.mockResolvedValue({ explicit_profile: "関西弁で話して" });
 
     const listeners = await loadCustomListeners("u1");
     expect(listeners).toEqual([{ id: "c_legacy", name: "", prompt: "関西弁で話して" }]);
-    // 以前はすべての AI 相談に効いていたので、既定の聞き手にして挙動を保つ
+    // 以前はすべての AI 相談に効いていたので、既定のプロンプトにして挙動を保つ
     expect(profile.upsert.mock.calls[0][0].update).toEqual({
       customListener: stored(listeners),
       listenerId: "c_legacy",
@@ -51,7 +51,7 @@ describe("custom listener store", () => {
     expect(yamii.updateUserProfile).toHaveBeenCalledWith("u1", { explicit_profile: "" });
   });
 
-  it("すでに既定の聞き手を選んでいたら、引き取りで上書きしない", async () => {
+  it("すでに既定のプロンプトを選んでいたら、引き取りで上書きしない", async () => {
     profile.findUnique.mockResolvedValue({ customListener: null, listenerId: "ai" });
     yamii.getUserProfile.mockResolvedValue({ explicit_profile: "関西弁で話して" });
 

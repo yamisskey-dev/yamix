@@ -309,7 +309,7 @@ export interface ChatSession {
   category: string | null;        // Phase 2用: カテゴリ
   crisisCount?: number;           // 危機検出回数（3回で自動非公開化）
   targetCount?: number;           // 指名相談の対象ユーザー数
-  listenerId?: string | null;     // この相談で話す AI（聞き手）の ID
+  listenerId?: string | null;     // この相談で話す AI（プロンプト）の ID
   createdAt: Date;
   updatedAt: Date;
 }
@@ -462,16 +462,16 @@ export interface UserStats {
 }
 
 // ============================================
-// 聞き手（AI のカスタムプロンプト）
+// プロンプト
 // ============================================
 export interface ListenersResponse {
-  /** 既定の聞き手（相談で指定しないときに使う。なければ null） */
+  /** 既定のプロンプト（相談で指定しないときに使う。なければ null） */
   defaultListenerId: string | null;
-  /** 自分で作った聞き手 */
+  /** 自分で作ったプロンプト */
   custom: import("@/lib/custom-listener").CustomListenerEntry[];
 }
 
-/** みんなの聞き手（共有された自作の聞き手） */
+/** みんなのプロンプト（共有された自作のプロンプト） */
 export interface SharedListener {
   id: string;
   name: string;

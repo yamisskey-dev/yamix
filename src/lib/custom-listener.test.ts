@@ -19,12 +19,12 @@ describe("composeCustomListener", () => {
   });
 });
 
-describe("複数の聞き手の保存形式", () => {
+describe("複数のプロンプトの保存形式", () => {
   it("一覧を JSON にして読み戻せる", () => {
     expect(parseStoredListeners(serializeListeners([mike]))).toEqual([mike]);
   });
 
-  it("以前の 1 本のカスタムプロンプトは、1 体の聞き手として読む", () => {
+  it("以前の 1 本のカスタムプロンプトは、1 体のプロンプトとして読む", () => {
     expect(parseStoredListeners("敬語で話してください")).toEqual([
       { id: "c_legacy", name: "", prompt: "敬語で話してください" },
     ]);

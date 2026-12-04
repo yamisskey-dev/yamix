@@ -16,7 +16,7 @@ describe("wrapText", () => {
 });
 
 describe("shareUrl", () => {
-  it("運営の聞き手は計測用の短いパス、自作は入口だけ", () => {
+  it("運営のプロンプトは計測用の短いパス、自作は入口だけ", () => {
     expect(shareUrl("https://mix.example", "ai")).toBe("https://mix.example/c/ai");
     expect(shareUrl("https://mix.example", "c_1")).toBe("https://mix.example");
   });

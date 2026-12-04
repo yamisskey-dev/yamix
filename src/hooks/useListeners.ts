@@ -6,7 +6,7 @@ import type { ListenersResponse } from "@/types";
 
 export const LISTENERS_KEY = "/api/listeners";
 
-/** 自作の聞き手の一覧と、既定の聞き手 */
+/** 自作のプロンプトの一覧と、既定のプロンプト */
 export function useListeners() {
   return useSWR<ListenersResponse>(LISTENERS_KEY, listenerApi.get, {
     revalidateOnFocus: false,

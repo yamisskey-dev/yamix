@@ -23,7 +23,7 @@ export interface OptimisticSession {
   messages: OptimisticMessage[];
   isAnonymous: boolean;
   targetUserIds?: string[];
-  /** この相談で話す AI（聞き手）。null / 未指定は既定の聞き手 */
+  /** この相談で話す AI（プロンプト）。null / 未指定は既定のプロンプト */
   listenerId?: string | null;
   syncing: boolean;
   synced: boolean;

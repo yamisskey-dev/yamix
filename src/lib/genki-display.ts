@@ -1,4 +1,4 @@
-/** JST の時（聞き手の挨拶の時間帯を決める） */
+/** JST の時（プロンプトの挨拶の時間帯を決める） */
 export function jstHour(now: Date): number {
   return (now.getUTCHours() + 9) % 24;
 }

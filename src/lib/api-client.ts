@@ -381,10 +381,10 @@ export const versionApi = {
 export { ApiError, NetworkError, getHttpErrorMessage };
 
 /**
- * 聞き手（AI のカスタムプロンプト）API
+ * プロンプトAPI
  */
 export const listenerApi = {
-  /** 自作の聞き手の一覧と、既定の聞き手 */
+  /** 自作のプロンプトの一覧と、既定のプロンプト */
   async get(): Promise<ListenersResponse> {
     return api.get<ListenersResponse>("/api/listeners");
   },
@@ -394,12 +394,12 @@ export const listenerApi = {
     return api.patch<ListenersResponse>("/api/listeners", data);
   },
 
-  /** みんなの聞き手 */
+  /** みんなのプロンプト */
   async getShared(): Promise<{ listeners: SharedListener[] }> {
     return api.get("/api/listeners/shared");
   },
 
-  /** 自作の聞き手を共有する（いまの内容の写しを公開する） */
+  /** 自作のプロンプトを共有する（いまの内容の写しを公開する） */
   async share(listenerId: string, description: string): Promise<{ id: string }> {
     return api.post("/api/listeners/shared", { listenerId, description });
   },
@@ -408,7 +408,7 @@ export const listenerApi = {
     return api.delete(`/api/listeners/shared/${sharedId}`);
   },
 
-  /** みんなの聞き手を、自分の聞き手として取り込む */
+  /** みんなのプロンプトを、自分のプロンプトとして取り込む */
   async importShared(sharedId: string): Promise<{ listener: CustomListenerEntry }> {
     return api.post(`/api/listeners/shared/${sharedId}/import`);
   },

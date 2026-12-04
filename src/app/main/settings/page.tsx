@@ -99,7 +99,7 @@ export default function SettingsPage() {
     setIsDeleting(true);
     try {
       await yamiiApi.deleteUserData();
-      // 自作の聞き手もサーバー側で消えるので、表示を取り直す
+      // 自作のプロンプトもサーバー側で消えるので、表示を取り直す
       mutateListeners();
       setSuccessMessage("データを削除しました。またいつでも戻ってきてください。");
       successModalRef.current?.showModal();

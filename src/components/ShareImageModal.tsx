@@ -7,7 +7,7 @@ import { clientLogger } from "@/lib/client-logger";
 
 interface Props {
   listener: Listener;
-  /** 聞き手の台詞（紹介カードなら一言、やりとりなら返事） */
+  /** プロンプトの台詞（紹介カードなら一言、やりとりなら返事） */
   quote: string;
   /** やりとりを画像にするときの、自分の発言（既定では伏せる） */
   ownText?: string;
@@ -21,7 +21,7 @@ const COLORS = {
 };
 
 /**
- * 聞き手の台詞を画像にする。描くのも保存するのも端末の中だけで、サーバーには送らない。
+ * プロンプトの台詞を画像にする。描くのも保存するのも端末の中だけで、サーバーには送らない。
  * 自分の発言は既定で伏せる。
  */
 export function ShareImageModal({ listener, quote, ownText, onClose }: Props) {
@@ -75,7 +75,7 @@ export function ShareImageModal({ listener, quote, ownText, onClose }: Props) {
       ctx.fillStyle = c.sub;
       ctx.font = "24px sans-serif";
       ctx.fillText(url.replace(/^https?:\/\//, ""), 160, SIZE - 70);
-      ctx.fillText("AI の聞き手の返事です", SIZE - 60 - ctx.measureText("AI の聞き手の返事です").width, SIZE - 70);
+      ctx.fillText("AI の返事です", SIZE - 60 - ctx.measureText("AI の返事です").width, SIZE - 70);
     };
 
     const avatar = new Image();

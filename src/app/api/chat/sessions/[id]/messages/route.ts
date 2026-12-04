@@ -554,12 +554,12 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       : null;
 
     if (shouldCallYamii) {
-      // 聞き手の設定文と本人のカスタムプロンプトを載せるのは、聞き手の部屋
+      // プロンプトの設定文と本人のカスタムプロンプトを載せるのは、プロンプトの部屋
       // （PRIVATE の本人セッション）で、危機フラグが立っていないときだけ
-      // 免除中は危機対応に固定し、聞き手の口調も自作の設定も使わない
+      // 免除中は危機対応に固定し、プロンプトの口調も自作の設定も使わない
       const crisisFlagActive = exempt || (await isCrisisFlagActive(payload.userId));
-      // 聞き手（どの AI に話すか）が効くのは、本人の PRIVATE の相談だけ。
-      // 自作の聞き手の設定文は Yamix の DB（暗号化）から読んで、この応答にだけ渡す
+      // プロンプト（どの AI に話すか）が効くのは、本人の PRIVATE の相談だけ。
+      // 自作のプロンプトの設定文は Yamix の DB（暗号化）から読んで、この応答にだけ渡す
       let persona: string | undefined;
       let customPrompt: string | undefined;
       if (isOwnPrivate && !crisisFlagActive) {
@@ -576,7 +576,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       }
       const useCustomPrompt = customPrompt !== undefined;
 
-      // この 1 通でげんきが尽きるなら、聞き手に区切らせる
+      // この 1 通でげんきが尽きるなら、プロンプトに区切らせる
       const closingTurn =
         isOwnPrivate && !exempt && finalBalance - consultCost < consultCost;
 

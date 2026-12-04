@@ -189,11 +189,11 @@ export async function POST(req: NextRequest) {
 
     const { consultType, isAnonymous, allowAnonymousResponses, category, targetUserHandles, initialMessage, listenerId } = validation.data;
 
-    // 聞き手（どの AI に話すか）: 運営の聞き手か、自分で作った聞き手だけ
+    // プロンプト（どの AI に話すか）: 運営のプロンプトか、自分で作ったプロンプトだけ
     if (listenerId && !isListenerId(listenerId)) {
       const customs = await loadCustomListeners(payload.userId);
       if (!customs.some((c) => c.id === listenerId)) {
-        return NextResponse.json({ error: "聞き手が見つかりません" }, { status: 400 });
+        return NextResponse.json({ error: "プロンプトが見つかりません" }, { status: 400 });
       }
     }
     if (listenerId) void countEvent("listener_select");

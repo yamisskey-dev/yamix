@@ -17,7 +17,7 @@ interface ChatHeaderProps {
   sessionId: string;
   sessionInfo: SessionInfo | null;
   onDeleteClick: () => void;
-  /** 本人の AI 相談で話している聞き手（いなければ素の AI） */
+  /** 本人の AI 相談で話しているプロンプト（いなければ素の AI） */
   listener?: Listener;
   /** 覚えていることを開く（本人の AI 相談のときだけ渡す） */
   onMemoryClick?: () => void;

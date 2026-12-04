@@ -146,7 +146,7 @@ export default function ChatSessionPage({ params }: PageProps) {
 
   // 本人の AI 相談（げんき、まとめ、区切り、覚えていることを出す）
   const isAiChat = !!sessionInfo?.isOwner && sessionInfo.consultType === "PRIVATE";
-  // この相談で話す聞き手（指定がなければ既定の聞き手。どちらも無ければ素の AI）
+  // この相談で話すプロンプト（指定がなければ既定のプロンプト。どちらも無ければ素の AI）
   const { data: listeners } = useListeners();
   const listener = isAiChat
     ? displayListener(sessionInfo.listenerId ?? listeners?.defaultListenerId, listeners?.custom ?? [])
@@ -472,7 +472,7 @@ export default function ChatSessionPage({ params }: PageProps) {
           synced: true,
         });
         setOutOfGenkiLabel(null);
-        // げんきを使い切ったら、聞き手が今日のまとめを出して閉じる
+        // げんきを使い切ったら、プロンプトが今日のまとめを出して閉じる
         const genkiAfter = await mutateGenki();
         if (genkiAfter?.remaining === 0) {
           void addRoomMessage("summary");

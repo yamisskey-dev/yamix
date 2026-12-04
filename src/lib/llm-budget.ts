@@ -32,6 +32,6 @@ export async function isLlmAvailable(): Promise<boolean> {
 }
 
 export const LLM_UNAVAILABLE_BODY = {
-  error: "いまは聞き手が休んでいます。時間をおいてもう一度お試しください。",
+  error: "いまは AI が休んでいます。時間をおいてもう一度お試しください。",
   llmUnavailable: true,
 } as const;

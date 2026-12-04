@@ -96,7 +96,7 @@ export class YamiiClient {
 
   /**
    * 他人のセッションへの回答（@yamii での回答）に使う。
-   * 回答者本人の情報（設定文、聞き手、会話の要約、名前）は型として受け取らず、送らない。
+   * 回答者本人の情報（設定文、プロンプト、会話の要約、名前）は型として受け取らず、送らない。
    * 本人の部屋での応答は sendCounselingMessageStream を使う。
    */
   async sendCounselingMessage(
@@ -137,7 +137,7 @@ export class YamiiClient {
       useCustomPrompt?: boolean;
       /** 利用者が書いた設定文（うちの子）。渡すと yamii に保存済みのものより優先される */
       customPrompt?: string;
-      /** 運営が書いた聞き手の設定文 */
+      /** 運営が書いたプロンプトの設定文 */
       persona?: string;
       /** 今日最後の返事（問いかけで終わらせず区切らせる） */
       closingTurn?: boolean;

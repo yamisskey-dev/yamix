@@ -6,7 +6,7 @@ import { getEconomyConfig, processDailyEconomy } from "@/lib/economy";
 import { nextRefillAt, toGenki } from "@/lib/genki";
 import { isCrisisFlagActive } from "@/lib/crisis-flag";
 
-// GET /api/genki - 今日のげんき（聞き手とあと何通話せるか）
+// GET /api/genki - 今日のげんき（プロンプトとあと何通話せるか）
 export async function GET(req: NextRequest) {
   const auth = await authenticateRequest(req);
   if ("error" in auth) return auth.error;

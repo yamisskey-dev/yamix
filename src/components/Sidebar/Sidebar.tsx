@@ -231,11 +231,11 @@ export function Sidebar({ user, onClose, unreadNotificationCount = 0, isCollapse
               />
             </svg>
           }
-          label="聞き手"
-          isActive={pathname === "/main/discover"}
+          label="プロンプト"
+          isActive={pathname === "/main/prompts"}
           isCollapsed={isCollapsed}
           onClick={() => {
-            router.push("/main/discover");
+            router.push("/main/prompts");
             onClose?.();
           }}
         />

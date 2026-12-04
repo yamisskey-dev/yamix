@@ -38,7 +38,7 @@ export default function NewChatPage() {
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { data: listeners } = useListeners();
-  // 話す相手。undefined は「まだ選んでいない」（既定の聞き手を初期値にする）、null は「おまかせ」
+  // 話す相手。undefined は「まだ選んでいない」（既定のプロンプトを初期値にする）、null は「おまかせ」
   const [pickedListenerId, setPickedListenerId] = useState<string | null | undefined>(takePickedListener);
   const listenerId = pickedListenerId === undefined ? (listeners?.defaultListenerId ?? null) : pickedListenerId;
 
@@ -468,7 +468,7 @@ export default function NewChatPage() {
       {/* 話す相手（AI 相談のときだけ）。行の高さは固定して、種類を切り替えても動かないようにする */}
       <div className={`flex items-center justify-between gap-2 mt-2 h-6 text-xs text-base-content/50 ${consultType === "PRIVATE" ? "" : "invisible"}`}>
         <label className="flex items-center gap-1 min-w-0">
-          <span className="shrink-0">話す相手</span>
+          <span className="shrink-0">プロンプト</span>
           <select
             className="select select-ghost select-xs min-w-0"
             value={listenerId ?? ""}
@@ -480,12 +480,12 @@ export default function NewChatPage() {
               <option key={l.id} value={l.id}>{l.name}</option>
             ))}
             {listeners?.custom.map((c) => (
-              <option key={c.id} value={c.id}>{c.name || "名前のない聞き手"}</option>
+              <option key={c.id} value={c.id}>{c.name || "名前のないプロンプト"}</option>
             ))}
           </select>
         </label>
-        <Link href="/main/discover" className="shrink-0 hover:text-base-content/80 hover:underline">
-          聞き手をさがす
+        <Link href="/main/prompts" className="shrink-0 hover:text-base-content/80 hover:underline">
+          プロンプトをさがす
         </Link>
       </div>
 

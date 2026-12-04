@@ -9,7 +9,7 @@ interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-// GET /api/chat/sessions/[id]/memory - 聞き手が覚えていること（会話の要約）を本人に見せる
+// GET /api/chat/sessions/[id]/memory - プロンプトが覚えていること（会話の要約）を本人に見せる
 export async function GET(req: NextRequest, { params }: RouteParams) {
   const auth = await authenticateRequest(req);
   if ("error" in auth) return auth.error;

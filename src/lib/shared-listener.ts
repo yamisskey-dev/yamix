@@ -1,8 +1,8 @@
 /**
- * みんなの聞き手（自作の聞き手の共有）
+ * みんなのプロンプト（自作のプロンプトの共有）
  *
  * 共有されるのは、公開した時点の写し。取り込む側も自分の写しを持つので、
- * 作者があとから書き換えても、取り込んだ人の聞き手は変わらない。
+ * 作者があとから書き換えても、取り込んだ人のプロンプトは変わらない。
  * 共有された設定文は公開情報なので暗号化しない。
  */
 import { composeCustomListener, type CustomListenerEntry } from "./custom-listener";
@@ -22,7 +22,7 @@ export function checkShareable(
     return { ok: false, error: `紹介文は ${SHARED_DESCRIPTION_MAX} 字までです` };
   }
   const text = `${composeCustomListener(entry)}\n${description}`;
-  if (stripUrls(text) !== text) return { ok: false, error: "URL を含む聞き手は共有できません" };
-  if (containsSexualContent(text)) return { ok: false, error: "性的な内容を含む聞き手は共有できません" };
+  if (stripUrls(text) !== text) return { ok: false, error: "URL を含むプロンプトは共有できません" };
+  if (containsSexualContent(text)) return { ok: false, error: "性的な内容を含むプロンプトは共有できません" };
   return { ok: true };
 }

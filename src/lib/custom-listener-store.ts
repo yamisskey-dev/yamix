@@ -1,5 +1,5 @@
 /**
- * 自作の聞き手（AI に渡すカスタムプロンプト）の保存先
+ * 自作のプロンプト（AI に渡すカスタムプロンプト）の保存先
  *
  * 以前は yamii のカスタムプロンプト（平文、1 本）に置いていた。
  * いまは Yamix の DB に利用者ごとの鍵で暗号化して置き（複数体）、応答のたびに yamii へ渡す。
@@ -46,7 +46,7 @@ export async function loadCustomListeners(userId: string): Promise<CustomListene
   }
 
   const listeners = parseStoredListeners(legacy);
-  // 以前の設定文はすべての AI 相談に効いていた。既定の聞き手にして挙動を保つ
+  // 以前の設定文はすべての AI 相談に効いていた。既定のプロンプトにして挙動を保つ
   const makeDefault = listeners.length > 0 && !profile?.listenerId;
   await saveCustomListeners(userId, listeners, makeDefault ? { listenerId: listeners[0].id } : {});
   if (legacy) {

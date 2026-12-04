@@ -19,13 +19,13 @@ describe("listeners", () => {
     }
   });
 
-  it("isListenerId は運営の聞き手だけを通す", () => {
+  it("isListenerId は運営のプロンプトだけを通す", () => {
     expect(isListenerId(PRESET_LISTENERS[0].id)).toBe(true);
     expect(isListenerId("c_1")).toBe(false);
     expect(isListenerId(null)).toBe(false);
   });
 
-  it("displayListener は自作の聞き手を本人が付けた名前で返す", () => {
+  it("displayListener は自作のプロンプトを本人が付けた名前で返す", () => {
     expect(displayListener("ai", [])?.name).toBe("藍");
     expect(displayListener("c_1", [{ id: "c_1", name: "ミケ" }])).toMatchObject({ id: "c_1", name: "ミケ" });
     expect(displayListener("c_1", [{ id: "c_1", name: "" }])?.name).toBe("うちの子");
@@ -37,21 +37,21 @@ describe("resolveListenerPrompt", () => {
   const mike = { id: "c_1", name: "ミケ", prompt: "のんびりした関西弁で。" };
   const base = { defaultListenerId: null, customs: [mike], crisisFlagActive: false };
 
-  it("運営の聞き手: 設定文を渡し、本人の設定文は使わない", () => {
+  it("運営のプロンプト: 設定文を渡し、本人の設定文は使わない", () => {
     const r = resolveListenerPrompt({ ...base, sessionListenerId: "ai" });
     expect(r.persona).toContain("藍");
     expect(r.customPrompt).toBeUndefined();
     expect(r.name).toBe("藍");
   });
 
-  it("自作の聞き手: その聞き手の設定文だけを使う", () => {
+  it("自作のプロンプト: そのプロンプトの設定文だけを使う", () => {
     const r = resolveListenerPrompt({ ...base, sessionListenerId: "c_1" });
     expect(r.persona).toBeUndefined();
     expect(r.customPrompt).toContain("名前: ミケ");
     expect(r.name).toBe("ミケ");
   });
 
-  it("相談に聞き手の指定がなければ、既定の聞き手を使う", () => {
+  it("相談にプロンプトの指定がなければ、既定のプロンプトを使う", () => {
     const r = resolveListenerPrompt({ ...base, sessionListenerId: null, defaultListenerId: "c_1" });
     expect(r.customPrompt).toContain("名前: ミケ");
   });
@@ -60,11 +60,11 @@ describe("resolveListenerPrompt", () => {
     expect(resolveListenerPrompt({ ...base, sessionListenerId: null })).toEqual({});
   });
 
-  it("消した聞き手を指していたら、何も渡さない", () => {
+  it("消したプロンプトを指していたら、何も渡さない", () => {
     expect(resolveListenerPrompt({ ...base, sessionListenerId: "c_gone" })).toEqual({});
   });
 
-  it("危機フラグ中は、どの聞き手でも何も渡さない", () => {
+  it("危機フラグ中は、どのプロンプトでも何も渡さない", () => {
     expect(resolveListenerPrompt({ ...base, sessionListenerId: "ai", crisisFlagActive: true })).toEqual({});
     expect(resolveListenerPrompt({ ...base, sessionListenerId: "c_1", crisisFlagActive: true })).toEqual({});
   });

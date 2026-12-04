@@ -17,7 +17,7 @@ interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-// POST /api/chat/sessions/[id]/summary - 今日のまとめ（自由に話した内容を聞き手が整える）
+// POST /api/chat/sessions/[id]/summary - 今日のまとめ（自由に話した内容をプロンプトが整える）
 // YAMI は引かない。代わりに 1 日の回数に上限を置く。
 export async function POST(req: NextRequest, { params }: RouteParams) {
   const auth = await authenticateRequest(req);
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json(LLM_UNAVAILABLE_BODY, { status: 503 });
     }
 
-    // 危機フラグ中は聞き手の口調を載せない
+    // 危機フラグ中はプロンプトの口調を載せない
     const crisisFlag = await isCrisisFlagActive(payload.userId);
     const profile = await prisma.profile.findUnique({ where: { userId: payload.userId }, select: { listenerId: true } });
     const persona = crisisFlag ? undefined : getListener(room.listenerId ?? profile?.listenerId)?.persona;

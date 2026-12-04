@@ -3,8 +3,8 @@ import { checkShareable, SHARED_DESCRIPTION_MAX } from "./shared-listener";
 
 const mike = { id: "c_1", name: "ミケ", prompt: "のんびりした関西弁で。" };
 
-describe("checkShareable（共有してよい聞き手か）", () => {
-  it("名前のある聞き手は共有できる", () => {
+describe("checkShareable（共有してよいプロンプトか）", () => {
+  it("名前のあるプロンプトは共有できる", () => {
     expect(checkShareable(mike, "のんびり聞いてくれる猫")).toEqual({ ok: true });
   });
 
