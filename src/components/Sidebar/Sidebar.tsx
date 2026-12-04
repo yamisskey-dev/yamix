@@ -373,6 +373,29 @@ export function Sidebar({ user, onClose, unreadNotificationCount = 0, isCollapse
               </button>
             </div>
 
+            {/* 未ログインでは、アカウントの位置にログインを置く */}
+            {onGuestAction && (
+              <button
+                onClick={onGuestAction}
+                className="
+                  group flex items-center w-full
+                  py-5 pl-[30px] pr-4
+                  text-left
+                  hover:bg-base-content/5
+                  transition-colors duration-150 ease-smooth
+                "
+              >
+                <div className="shrink-0 w-8 h-8 rounded-full bg-base-content/10 flex items-center justify-center text-base-content/60">
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-[18px] h-[18px]">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15M12 9l-3 3m0 0 3 3m-3-3h12.75" />
+                  </svg>
+                </div>
+                <span className="ml-2 text-sm text-base-content transition-colors duration-150 group-hover:text-primary">
+                  ログイン
+                </span>
+              </button>
+            )}
+
             {/* Account Section */}
             {user && (
               <button
