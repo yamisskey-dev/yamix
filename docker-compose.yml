@@ -62,6 +62,7 @@ services:
   postgres:
     image: postgres:16-alpine
     container_name: yamix-postgres
+    restart: unless-stopped
     environment:
       POSTGRES_USER: yamix
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
@@ -82,6 +83,7 @@ services:
   redis:
     image: valkey/valkey:8-alpine
     container_name: yamix-valkey
+    restart: unless-stopped
     networks:
       - internal_network
     expose:
